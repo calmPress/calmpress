@@ -757,6 +757,8 @@ class Tests_Theme extends WP_UnitTestCase {
 	/**
 	 * Tests whether a switched site retrieves the correct stylesheet directory.
 	 *
+	 * @since calmPress 1.0.0 Uses the registered fixture theme root.
+	 *
 	 * @ticket 59677
 	 * @group ms-required
 	 *
@@ -774,11 +776,13 @@ class Tests_Theme extends WP_UnitTestCase {
 		$switched_stylesheet = get_stylesheet_directory();
 		restore_current_blog();
 
-		$this->assertSame( WP_CONTENT_DIR . '/themes/switched_stylesheet', $switched_stylesheet );
+		$this->assertSame( tests_fixture_theme_root() . '/switched_stylesheet', $switched_stylesheet );
 	}
 
 	/**
 	 * Tests whether a switched site retrieves the correct template directory.
+	 *
+	 * @since calmPress 1.0.0 Uses the registered fixture theme root.
 	 *
 	 * @ticket 59677
 	 * @group ms-required
@@ -797,11 +801,13 @@ class Tests_Theme extends WP_UnitTestCase {
 		$switched_template = get_template_directory();
 		restore_current_blog();
 
-		$this->assertSame( WP_CONTENT_DIR . '/themes/switched_template', $switched_template );
+		$this->assertSame( tests_fixture_theme_root() . '/switched_template', $switched_template );
 	}
 
 	/**
 	 * Tests whether a restored site retrieves the correct stylesheet directory.
+	 *
+	 * @since calmPress 1.0.0 Uses the registered fixture theme root.
 	 *
 	 * @ticket 59677
 	 * @group ms-required
@@ -814,19 +820,21 @@ class Tests_Theme extends WP_UnitTestCase {
 		update_option( 'stylesheet', 'original_stylesheet' );
 		update_blog_option( $blog_id, 'stylesheet', 'switched_stylesheet' );
 
-		$stylesheet = get_stylesheet_directory();
+		get_stylesheet_directory();
 
 		switch_to_blog( $blog_id );
 
-		// Prime global storage with the restored site's data.
+		// Prime global storage with the switched site's data.
 		get_stylesheet_directory();
 		restore_current_blog();
 
-		$this->assertSame( WP_CONTENT_DIR . '/themes/original_stylesheet', $stylesheet );
+		$this->assertSame( tests_fixture_theme_root() . '/original_stylesheet', get_stylesheet_directory() );
 	}
 
 	/**
 	 * Tests whether a restored site retrieves the correct template directory.
+	 *
+	 * @since calmPress 1.0.0 Uses the registered fixture theme root.
 	 *
 	 * @ticket 59677
 	 * @group ms-required
@@ -839,7 +847,7 @@ class Tests_Theme extends WP_UnitTestCase {
 		update_option( 'template', 'original_template' );
 		update_blog_option( $blog_id, 'template', 'switched_template' );
 
-		$template = get_template_directory();
+		get_template_directory();
 
 		switch_to_blog( $blog_id );
 
@@ -847,7 +855,7 @@ class Tests_Theme extends WP_UnitTestCase {
 		get_template_directory();
 		restore_current_blog();
 
-		$this->assertSame( WP_CONTENT_DIR . '/themes/original_template', $template );
+		$this->assertSame( tests_fixture_theme_root() . '/original_template', get_template_directory() );
 	}
 
 	/**
