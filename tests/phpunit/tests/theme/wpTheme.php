@@ -144,18 +144,34 @@ class Tests_Theme_wpTheme extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Encode spaces in theme directory URLs using the configured fixture root URL.
+	 *
+	 * @since calmPress 1.0.0
 	 * @ticket 21969
 	 */
-	public function test_theme_uris_with_spaces() {
-		$callback = array( $this, 'filter_theme_with_spaces' );
+	public function test_theme_uris_with_spaces(): void {
+		$callback = [ $this, 'filter_theme_with_spaces' ];
+		$root_uri = site_url( 'test-themes' );
+
+		// The fixture root is outside the site directory and needs an explicit URL.
+		$fixture_root_uri = static function () use ( $root_uri ): string {
+			return $root_uri;
+		};
+
+		add_filter( 'theme_root_uri', $fixture_root_uri );
 		add_filter( 'stylesheet', $callback );
 		add_filter( 'template', $callback );
 
-		$this->assertSame( get_theme_root_uri() . '/subdir/theme%20with%20spaces', get_stylesheet_directory_uri() );
-		$this->assertSame( get_theme_root_uri() . '/subdir/theme%20with%20spaces', get_template_directory_uri() );
+		try {
+			$expected = $root_uri . '/subdir/theme%20with%20spaces';
 
-		remove_filter( 'stylesheet', $callback );
-		remove_filter( 'template', $callback );
+			$this->assertSame( $expected, get_stylesheet_directory_uri() );
+			$this->assertSame( $expected, get_template_directory_uri() );
+		} finally {
+			remove_filter( 'theme_root_uri', $fixture_root_uri );
+			remove_filter( 'stylesheet', $callback );
+			remove_filter( 'template', $callback );
+		}
 	}
 
 	public function filter_theme_with_spaces() {
