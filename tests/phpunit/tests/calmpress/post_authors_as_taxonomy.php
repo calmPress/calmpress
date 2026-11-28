@@ -441,7 +441,8 @@ class WP_Test_Post_Authors_As_Taxonomy extends WP_UnitTestCase {
 			[]
 		);
 
-		$this->assertEquals(
+		// The two authors have the same post count, so their order can vary.
+		$this->assertEqualsCanonicalizing(
 			[ $author2, $author4 ],
 			array_map( function ( $author ) { return $author->term_id(); }, $authors )
 		);
