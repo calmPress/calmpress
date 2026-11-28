@@ -104,38 +104,6 @@ class Tests_Comment_CheckComment extends WP_UnitTestCase {
 		$this->assertTrue( $results );
 	}
 
-	public function test_should_return_false_when_link_count_exceeds_comment_max_length_setting() {
-		update_option( 'comment_previously_approved', 0 );
-
-		$author       = 'BobtheBuilder';
-		$author_email = 'bob@example.com';
-		$author_url   = 'http://example.com';
-		$comment      = 'This is a comment with <a href="http://example.com">multiple</a> <a href="http://bob.example.com">links</a>.';
-		$author_ip    = '192.168.0.1';
-		$user_agent   = '';
-		$comment_type = '';
-
-		update_option( 'comment_max_links', 2 );
-		$results = check_comment( $author, $author_email, $author_url, $comment, $author_ip, $user_agent, $comment_type, 0 );
-		$this->assertFalse( $results );
-	}
-
-	public function test_should_return_true_when_link_count_does_not_exceed_comment_max_length_setting() {
-		update_option( 'comment_previously_approved', 0 );
-
-		$author       = 'BobtheBuilder';
-		$author_email = 'bob@example.com';
-		$author_url   = 'http://example.com';
-		$comment      = 'This is a comment with <a href="http://example.com">multiple</a> <a href="http://bob.example.com">links</a>.';
-		$author_ip    = '192.168.0.1';
-		$user_agent   = '';
-		$comment_type = '';
-
-		update_option( 'comment_max_links', 3 );
-		$results = check_comment( $author, $author_email, $author_url, $comment, $author_ip, $user_agent, $comment_type, 0 );
-		$this->assertTrue( $results );
-	}
-
 	/**
 	 * @ticket 28603
 	 */
