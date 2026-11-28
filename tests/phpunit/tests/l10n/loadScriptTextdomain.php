@@ -28,6 +28,13 @@ class Tests_L10n_LoadScriptTextdomain extends WP_UnitTestCase {
 		$this->assertSame( $expected, load_script_textdomain( $handle, $textdomain, DIR_TESTDATA . '/languages' ) );
 	}
 
+	/**
+	 * Supply script URLs and their expected translation fixtures.
+	 *
+	 * @since calmPress 1.0.0 Uses the registered fixture theme root for theme scripts.
+	 *
+	 * @return array Test cases.
+	 */
 	public static function data_resolve_relative_path() {
 		return array(
 			// @ticket 45528
@@ -140,7 +147,7 @@ class Tests_L10n_LoadScriptTextdomain extends WP_UnitTestCase {
 			array(
 				'/languages/themes/internationalized-theme-en_US-2f86cb96a0233e7cb3b6f03ad573be0b.json',
 				'theme-with-script-translations',
-				'/wp-content/themes/my-theme/js/script.js',
+				'/wp-content/' . basename( tests_fixture_theme_root() ) . '/my-theme/js/script.js',
 				'internationalized-theme',
 			),
 		);
