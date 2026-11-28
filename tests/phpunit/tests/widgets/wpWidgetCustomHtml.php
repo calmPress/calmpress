@@ -6,6 +6,8 @@
  * @subpackage widgets
  */
 
+require_once ABSPATH . 'wp-admin/includes/admin.php';
+
 /**
  * Test wp-includes/widgets/class-wp-widget-custom-html.php
  *
@@ -247,14 +249,15 @@ class Tests_Widgets_wpWidgetCustomHtml extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test enqueue_admin_scripts method. Condition: logged_in, syntax_highlighting is off.
+	 * Enqueue widget controls without editor assets when the editor is disabled by a filter.
 	 *
+	 * @since calmPress 1.0.0
 	 * @covers WP_Widget_Custom_HTML::enqueue_admin_scripts
 	 */
-	public function test_enqueue_admin_scripts_when_logged_in_and_syntax_highlighting_off() {
+	public function test_enqueue_admin_scripts_when_code_editor_is_disabled(): void {
 		$user = self::factory()->user->create();
 		wp_set_current_user( $user );
-		update_user_meta( $user, 'syntax_highlighting', 'false' );
+		add_filter( 'wp_code_editor_settings', '__return_false' );
 		set_current_screen( 'widgets.php' );
 		$widget = new WP_Widget_Custom_HTML();
 		$widget->enqueue_admin_scripts();
