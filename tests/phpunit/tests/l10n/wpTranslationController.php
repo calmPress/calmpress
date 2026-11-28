@@ -14,6 +14,10 @@ class WP_Translation_Controller_Tests extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Verify that loading the translation fixture preserves its entries and headers.
+	 *
+	 * @since calmPress 1.0.0 Expects the fixture newline independently of the platform.
+	 *
 	 * @covers ::load_textdomain
 	 * @covers WP_Translation_Controller::get_entries
 	 * @covers WP_Translation_Controller::get_headers
@@ -56,7 +60,7 @@ class WP_Translation_Controller_Tests extends WP_UnitTestCase {
 		$this->assertEqualSetsWithIndex(
 			array(
 				'baba'       => 'dyado',
-				"kuku" . PHP_EOL . "ruku" => 'yes',
+				"kuku\nruku" => 'yes',
 			),
 			$entries,
 			'Actual translation entries do not match expected ones'
