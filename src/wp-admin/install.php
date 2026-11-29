@@ -441,16 +441,8 @@ switch ( $step ) {
 		}
 
 		if ( ! $installation_errors->has_errors() ) {
-			$parts  = wp_parse_url( wp_guess_url() );
-			$domain = $parts['host'];
-			$path   = '/' . trim( $parts['path'] ?? '', '/' ) . '/';
-
-			if ( '//' === $path ) {
-				$path = '/';
-			}
-
 			$wpdb->show_errors();
-			wp_install( $weblog_title, md5( $admin_email ), $admin_email, $public, '', wp_slash( $admin_password ), $loaded_language );
+			$installed = wp_install( $weblog_title, md5( $admin_email ), $admin_email, $public, '', wp_slash( $admin_password ), $loaded_language );
 
 			global $wp_rewrite;
 			$wp_rewrite->init();
@@ -462,7 +454,19 @@ switch ( $step ) {
 				}
 
 				install_network();
-				populate_network( 1, $domain, $admin_email, $weblog_title, $path, is_subdomain_install() );
+				// wp_install() has already created the tables for the network's main site.
+				$network = populate_network( SITE_ID_CURRENT_SITE, DOMAIN_CURRENT_SITE, $admin_email, $weblog_title, PATH_CURRENT_SITE, is_subdomain_install(), true );
+
+				if ( is_wp_error( $network ) ) {
+					ob_end_clean();
+					wp_die( esc_html( $network->get_error_message() ), '', [ 'response' => 500 ] );
+				}
+
+				// Make the administrator created by wp_install() the new network's first super admin.
+				$administrator = get_userdata( $installed['user_id'] );
+
+				$site_admins = [ $administrator->user_login ];
+				update_network_option( SITE_ID_CURRENT_SITE, 'site_admins', $site_admins );
 			}
 
 			ob_end_clean();

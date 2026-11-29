@@ -883,6 +883,7 @@ endif;
  * Populate network settings.
  *
  * @since 3.0.0
+ * @since calmPress 1.0.0 Added the $register_main_site parameter.
  *
  * @global wpdb       $wpdb         WordPress database abstraction object.
  * @global object     $current_site
@@ -895,10 +896,12 @@ endif;
  * @param string $path              Optional. The path to append to the network's domain name. Default '/'.
  * @param bool   $subdomain_install Optional. Whether the network is a subdomain installation or a subdirectory installation.
  *                                  Default false, meaning the network is a subdirectory installation.
+ * @param bool   $register_main_site Optional. Register the installed main site. Default false.
+ *
  * @return true|WP_Error True on success, or WP_Error on warning (with the installation otherwise successful,
  *                       so the error code must be checked) or failure.
  */
-function populate_network( $network_id = 1, $domain = '', $email = '', $site_name = '', $path = '/', $subdomain_install = false ) {
+function populate_network( $network_id = 1, $domain = '', $email = '', $site_name = '', $path = '/', $subdomain_install = false, bool $register_main_site = false ) {
 	global $wpdb, $current_site, $wp_rewrite;
 
 	$network_id = (int) $network_id;
@@ -982,18 +985,17 @@ function populate_network( $network_id = 1, $domain = '', $email = '', $site_nam
 		wp_clear_scheduled_hook( 'recovery_mode_clean_expired_keys' );
 	}
 
-	/*
-	 * When upgrading from single to multisite, assume the current site will
-	 * become the main site of the network. When using populate_network()
-	 * to create another network in an existing multisite environment, skip
-	 * these steps since the main site of the new network has not yet been
-	 * created.
-	 */
-	if ( ! is_multisite() ) {
-		$current_site            = new stdClass();
-		$current_site->domain    = $domain;
-		$current_site->path      = $path;
-		$current_site->site_name = ucfirst( $domain );
+	$converting = ! is_multisite();
+
+	// The main site's tables already exist during a conversion or a fresh installation.
+	if ( $converting || $register_main_site ) {
+		if ( $converting ) {
+			$current_site            = new stdClass();
+			$current_site->domain    = $domain;
+			$current_site->path      = $path;
+			$current_site->site_name = ucfirst( $domain );
+		}
+
 		$wpdb->insert(
 			$wpdb->blogs,
 			array(
@@ -1032,7 +1034,10 @@ function populate_network( $network_id = 1, $domain = '', $email = '', $site_nam
 			$wp_rewrite->set_permalink_structure( '/blog/%year%/%monthnum%/%day%/%postname%/' );
 		}
 
-		flush_rewrite_rules();
+		flush_rewrite_rules( $converting );
+	}
+
+	if ( $converting ) {
 
 		/**
 		 * Fires after a network is created when converting a single site to multisite.
