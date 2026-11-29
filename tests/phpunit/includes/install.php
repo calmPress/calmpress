@@ -37,6 +37,8 @@ $_SERVER['PHP_SELF'] = '/index.php';
 
 tests_add_filter( 'wp_die_handler', '_wp_die_handler_filter_exit' );
 
+tests_add_filter( 'theme_root', 'tests_fixture_theme_root' );
+
 require_once ABSPATH . 'wp-settings.php';
 
 require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -46,8 +48,6 @@ require_once ABSPATH . 'wp-includes/class-wpdb.php';
 global $phpmailer;
 require_once __DIR__ . '/mock-mailer.php';
 $phpmailer = new MockPHPMailer();
-
-register_theme_directory( __DIR__ . '/../data/themedir1' );
 
 $wpdb->query( 'SET default_storage_engine = InnoDB' );
 $wpdb->select( DB_NAME, $wpdb->dbh );
