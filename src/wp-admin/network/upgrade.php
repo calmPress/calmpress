@@ -37,7 +37,7 @@ switch ( $action ) {
 		$n = ( isset( $_GET['n'] ) ) ? (int) $_GET['n'] : 0;
 
 		if ( $n < 5 ) {
-			update_site_option( 'wpmu_upgrade_site', calmpress_version() );
+			update_site_option( 'calmpress_wpmu_upgrade_site', calmpress_version() );
 		}
 
 		$site_ids = get_sites(
@@ -102,7 +102,7 @@ switch ( $action ) {
 			 *
 			 * @param int $site_id The Site ID.
 			 */
-			do_action( 'wpmu_upgrade_site', $site_id );
+			do_action( 'calmpress_wpmu_upgrade_site', $site_id );
 		}
 		echo '</ul>';
 		?><p><?php _e( 'If your browser does not start loading the next page automatically, click this link:' ); ?> <a class="button" href="upgrade.php?action=upgrade&amp;n=<?php echo ( $n + 5 ); ?>"><?php _e( 'Next Sites' ); ?></a></p>
@@ -118,7 +118,7 @@ switch ( $action ) {
 		break;
 	case 'show':
 	default:
-		if ( (int) get_site_option( 'wpmu_upgrade_site' ) !== calmpress_version() ) :
+		if ( get_site_option( 'calmpress_wpmu_upgrade_site' ) !== calmpress_version() ) :
 			?>
 		<h2><?php _e( 'Database Update Required' ); ?></h2>
 		<p><?php _e( 'calmPress has been updated! Next and final step is to individually upgrade the sites in your network.' ); ?></p>
