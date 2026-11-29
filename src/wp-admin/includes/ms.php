@@ -602,6 +602,7 @@ function mu_dropdown_languages( $lang_files = array(), $current = '' ) {
  * Displays an admin notice to upgrade all sites after a core upgrade.
  *
  * @since 3.0.0
+ * @since calmPress 1.0.0 Compares the network upgrade marker with the calmPress version.
  *
  * @global string $pagenow       The filename of the current screen.
  *
@@ -618,7 +619,7 @@ function site_admin_notice() {
 		return;
 	}
 
-	if ( get_site_option( 'wpmu_upgrade_site' ) !== calmpress_version() ) {
+	if ( get_site_option( 'calmpress_wpmu_upgrade_site' ) !== calmpress_version() ) {
 		$upgrade_network_message = sprintf(
 			/* translators: %s: URL to Upgrade Network screen. */
 			__( 'Thank you for Updating! Please visit the <a href="%s">Upgrade Network</a> page to update all your sites.' ),
