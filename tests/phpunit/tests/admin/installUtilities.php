@@ -55,7 +55,7 @@ class Tests_Installation_Utilities extends PHPUnit\Framework\TestCase {
 	public static function installation_layouts(): array {
 		return [
 			'standalone'    => [ 'standalone', '/calm/', '// None.', 'RewriteRule . /calm/index.php [L]' ],
-			'subdirectory'  => [ 'network_subdirectory', '/calm/', "define( 'SUBDOMAIN_INSTALL', false );", 'RewriteRule ^[_0-9a-zA-Z-]+/(.*\\.php)$ /calm/$1 [L]' ],
+			'subdirectory'  => [ 'network_subdirectory', '/calm/', "define( 'SUBDOMAIN_INSTALL', false );", 'RewriteRule ^[_0-9a-zA-Z\x80-\xFF-]+/(.*\\.php)$ /calm/$1 [L]' ],
 			'subdomain'     => [ 'network_subdomain', '/', "define( 'SUBDOMAIN_INSTALL', true );", 'RewriteRule . index.php [L]' ],
 		];
 	}

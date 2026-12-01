@@ -100,6 +100,10 @@ class Tests_Option_ThemeMods extends WP_UnitTestCase {
 				get_template_directory_uri() . get_stylesheet_directory_uri(),
 			),
 			array(
+				'%s/caf%C3%A9.jpg',
+				get_template_directory_uri() . '/caf%C3%A9.jpg',
+			),
+			array(
 				'%40s%40s',
 				get_template_directory_uri() . get_stylesheet_directory_uri(),
 			),
