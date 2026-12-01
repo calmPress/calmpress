@@ -120,6 +120,56 @@ class WP {
 	}
 
 	/**
+	 * Use the stored subsite prefix when parsing permalinks on a subdirectory network.
+	 *
+	 * @since calmPress 1.0.0
+	 *
+	 * @param string $path      Requested path, without its query string.
+	 * @param string $home_path Path from the current site's home URL.
+	 *
+	 * @return string Request path for permalink parsing.
+	 */
+	private function encode_request_path_for_permalink( string $path, string $home_path ): string {
+		if ( ! is_multisite() || is_subdomain_install() ) {
+			return $path;
+		}
+
+		$home_path = trailingslashit( $home_path );
+
+		if ( 0 === stripos( trailingslashit( $path ), $home_path ) ) {
+			return $path;
+		}
+
+		$network      = get_network();
+		$network_path = $network->path;
+		$site         = get_site();
+
+		// Only encode paths for subsites that use the network domain.
+		if ( 0 !== strcasecmp( $site->domain, $network->domain ) ) {
+			return $path;
+		}
+
+		$home_host = parse_url( home_url(), PHP_URL_HOST );
+
+		if ( ! is_string( $home_host ) || 0 !== strcasecmp( $home_host, $network->domain ) ) {
+			return $path;
+		}
+
+		// The main site uses the network path, which can include an installation prefix.
+		if ( $home_path === $network_path ) {
+			return $path;
+		}
+
+		$encoded_path = \calmpress\site\Utils::canonical_request_path( $path, $network_path );
+
+		if ( false !== $encoded_path && 0 === stripos( trailingslashit( $encoded_path ), $home_path ) ) {
+			return $encoded_path;
+		}
+
+		return $path;
+	}
+
+	/**
 	 * Parses the request to find the correct WordPress query.
 	 *
 	 * Sets up the query variables based on the request. There are also many
@@ -127,6 +177,7 @@ class WP {
 	 *
 	 * @since 2.0.0
 	 * @since 6.0.0 A return value was added.
+	 * @since calmPress 1.0.0 Handles alternate encodings of the subdirectory site prefix.
 	 *
 	 * @global WP_Rewrite $wp_rewrite WordPress rewrite component.
 	 *
@@ -177,6 +228,7 @@ class WP {
 			$home_path       = parse_url( home_url(), PHP_URL_PATH );
 			$home_path_regex = '';
 			if ( is_string( $home_path ) && '' !== $home_path ) {
+				$req_uri         = $this->encode_request_path_for_permalink( $req_uri, $home_path );
 				$home_path       = trim( $home_path, '/' );
 				$home_path_regex = sprintf( '|^%s|i', preg_quote( $home_path, '|' ) );
 			}

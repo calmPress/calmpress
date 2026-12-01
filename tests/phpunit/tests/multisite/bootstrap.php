@@ -344,4 +344,101 @@ class Tests_Multisite_Bootstrap extends WP_UnitTestCase {
 
 		return $site;
 	}
+
+	/**
+	 * Verify the bootstrap resolves raw UTF-8 and lowercase escapes to the stored site.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_ms_load_current_site_and_network_resolves_encoded_site_address(): void {
+		global $current_blog, $current_site;
+
+		$network       = get_network();
+		$original_blog = $current_blog;
+		$original_site = $current_site;
+		$path          = $network->path . 'caf%C3%A9/';
+		$site_id       = self::factory()->blog->create( [ 'path' => $path ] );
+
+		try {
+			// Verify raw and percent-encoded spellings with different casing resolve to the same site.
+			foreach ( [ 'caf%c3%a9', 'café', 'CAFÉ', 'CAF%C3%89' ] as $request_segment ) {
+				$request_path = $network->path . $request_segment . '/news/';
+
+				$this->assertTrue( ms_load_current_site_and_network( $network->domain, $request_path ) );
+				$this->assertSame( $site_id, (int) $current_blog->blog_id );
+			}
+
+			// Verify the spelling with a combining accent resolves to its own site.
+			$other_path    = $network->path . 'cafe%CC%81/';
+			$other_site_id = self::factory()->blog->create( [ 'path' => $other_path ] );
+
+			$this->assertTrue( ms_load_current_site_and_network( $network->domain, $network->path . 'cafe%cc%81/news/' ) );
+			$this->assertSame( $other_site_id, (int) $current_blog->blog_id );
+		} finally {
+			$current_blog = $original_blog;
+			$current_site = $original_site;
+		}
+	}
+
+	/**
+	 * Verify a localized request without a matching subsite selects the main site.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_ms_load_current_site_and_network_falls_back_to_main_site_for_localized_path(): void {
+		global $current_blog, $current_site;
+
+		$network       = get_network();
+		$original_blog = $current_blog;
+		$original_site = $current_site;
+		$main_site_id  = get_main_site_id( $network->id );
+
+		try {
+			$this->assertTrue( ms_load_current_site_and_network( $network->domain, $network->path . 'caf%c3%a9/' ) );
+			$this->assertSame( $main_site_id, (int) $current_blog->blog_id );
+		} finally {
+			$current_blog = $original_blog;
+			$current_site = $original_site;
+		}
+	}
+
+	/**
+	 * Verify site lookup preserves the registered path on a separate domain.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_ms_load_current_site_and_network_preserves_path_on_separate_domain(): void {
+		global $current_blog, $current_site;
+
+		$network        = get_network();
+		$original_blog  = $current_blog;
+		$original_site  = $current_site;
+		$cached_network = wp_cache_get( 'current_network', 'site-options' );
+		$domain         = 'mapped.example.test';
+		$path           = '/CAF%C3%89/';
+		$site_id        = self::factory()->blog->create(
+			[
+				'domain'     => $domain,
+				'path'       => $path,
+				'network_id' => $network->id,
+			]
+		);
+
+		wp_cache_set( 'current_network', $network, 'site-options' );
+
+		try {
+			$this->assertTrue( ms_load_current_site_and_network( $domain, $path . 'news/' ) );
+			$this->assertSame( $site_id, (int) $current_blog->blog_id );
+			$this->assertSame( (int) $network->id, (int) $current_site->id );
+		} finally {
+			$current_blog = $original_blog;
+			$current_site = $original_site;
+
+			if ( false === $cached_network ) {
+				wp_cache_delete( 'current_network', 'site-options' );
+			} else {
+				wp_cache_set( 'current_network', $cached_network, 'site-options' );
+			}
+		}
+	}
 }

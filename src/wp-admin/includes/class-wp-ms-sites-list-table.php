@@ -363,6 +363,39 @@ class WP_MS_Sites_List_Table extends WP_List_Table {
 	}
 
 	/**
+	 * Decode localized path segments for the Sites list.
+	 *
+	 * @since calmPress 1.0.0
+	 *
+	 * @param string $path Stored site path.
+	 *
+	 * @return string Readable site path.
+	 */
+	private function decode_path_for_display( string $path ): string {
+		$segments = explode( '/', $path );
+
+		foreach ( $segments as $index => $segment ) {
+			$decoded = rawurldecode( $segment );
+
+			if ( ! preg_match( '/[\x80-\xff]/', $decoded ) ) {
+				continue;
+			}
+
+			if ( ! preg_match( '/\A[' . \calmpress\site\Utils::SITE_DIRECTORY_NAME_CHARACTERS . ']+\z/u', $decoded ) ) {
+				continue;
+			}
+
+			$encoded = rawurlencode( $decoded );
+
+			if ( 0 === strcasecmp( $encoded, $segment ) ) {
+				$segments[ $index ] = $decoded;
+			}
+		}
+
+		return implode( '/', $segments );
+	}
+
+	/**
 	 * Handles the checkbox column output.
 	 *
 	 * @since 4.3.0
@@ -375,14 +408,14 @@ class WP_MS_Sites_List_Table extends WP_List_Table {
 		$blog = $item;
 
 		if ( ! is_main_site( $blog['blog_id'] ) ) :
-			$blogname = untrailingslashit( $blog['domain'] . $blog['path'] );
+			$blogname = untrailingslashit( $blog['domain'] . $this->decode_path_for_display( $blog['path'] ) );
 			?>
 			<input type="checkbox" id="blog_<?php echo $blog['blog_id']; ?>" name="allblogs[]" value="<?php echo esc_attr( $blog['blog_id'] ); ?>" />
 			<label for="blog_<?php echo $blog['blog_id']; ?>">
 				<span class="screen-reader-text">
 				<?php
 				/* translators: %s: Site URL. */
-				printf( __( 'Select %s' ), $blogname );
+				printf( esc_html__( 'Select %s' ), esc_html( $blogname ) );
 				?>
 				</span>
 			</label>
@@ -413,7 +446,7 @@ class WP_MS_Sites_List_Table extends WP_List_Table {
 	public function column_blogname( $blog ) {
 		global $mode;
 
-		$blogname = untrailingslashit( $blog['domain'] . $blog['path'] );
+		$blogname = untrailingslashit( $blog['domain'] . $this->decode_path_for_display( $blog['path'] ) );
 
 		?>
 		<strong>
@@ -421,7 +454,7 @@ class WP_MS_Sites_List_Table extends WP_List_Table {
 			printf(
 				'<a href="%1$s" class="edit">%2$s</a>',
 				esc_url( network_admin_url( 'site-info.php?id=' . $blog['blog_id'] ) ),
-				$blogname
+				esc_html( $blogname )
 			);
 
 			$this->site_states( $blog );

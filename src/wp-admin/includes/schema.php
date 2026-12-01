@@ -232,7 +232,7 @@ CREATE TABLE $wpdb->posts (
 	blog_id bigint(20) unsigned NOT NULL auto_increment,
 	site_id bigint(20) unsigned NOT NULL default '0',
 	domain varchar(200) NOT NULL default '',
-	path varchar(100) NOT NULL default '',
+	path varchar(1024) NOT NULL default '',
 	registered datetime NOT NULL default '0000-00-00 00:00:00',
 	last_updated datetime NOT NULL default '0000-00-00 00:00:00',
 	public tinyint(2) NOT NULL default '1',

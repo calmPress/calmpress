@@ -1101,12 +1101,27 @@ function get_theme_mod( $name, $default_value = false ) {
 		if ( preg_match( '#(?<!%)%(?:\d+\$?)?s#', $default_value ) ) {
 			// Remove a single trailing percent sign.
 			$default_value = preg_replace( '#(?<!%)%$#', '', $default_value );
-			$default_value = sprintf( $default_value, get_template_directory_uri(), get_stylesheet_directory_uri() );
+			$default_value = _wp_format_theme_directory_uri_placeholders( $default_value );
 		}
 	}
 
 	/** This filter is documented in wp-includes/theme.php */
 	return apply_filters( "theme_mod_{$name}", $default_value );
+}
+
+/**
+ * Expand theme directory URI placeholders with sprintf().
+ *
+ * @since calmPress 1.0.0
+ *
+ * @param string $value Theme value with optional sprintf() placeholders.
+ *
+ * @return string Value with the directory URI placeholders expanded.
+ */
+function _wp_format_theme_directory_uri_placeholders( string $value ): string {
+	$format = \calmpress\utils\escape_url_octets_for_printf( $value );
+
+	return sprintf( $format, get_template_directory_uri(), get_stylesheet_directory_uri() );
 }
 
 /**
@@ -1435,17 +1450,8 @@ function _get_random_header_data() {
 
 		$_wp_random_header = (object) $headers[ array_rand( $headers ) ];
 
-		$_wp_random_header->url = sprintf(
-			$_wp_random_header->url,
-			get_template_directory_uri(),
-			get_stylesheet_directory_uri()
-		);
-
-		$_wp_random_header->thumbnail_url = sprintf(
-			$_wp_random_header->thumbnail_url,
-			get_template_directory_uri(),
-			get_stylesheet_directory_uri()
-		);
+		$_wp_random_header->url           = _wp_format_theme_directory_uri_placeholders( $_wp_random_header->url );
+		$_wp_random_header->thumbnail_url = _wp_format_theme_directory_uri_placeholders( $_wp_random_header->thumbnail_url );
 	}
 
 	return $_wp_random_header;
@@ -1586,17 +1592,16 @@ function get_custom_header() {
 	} else {
 		$data = get_theme_mod( 'header_image_data' );
 		if ( ! $data && current_theme_supports( 'custom-header', 'default-image' ) ) {
-			$directory_args        = array( get_template_directory_uri(), get_stylesheet_directory_uri() );
 			$data                  = array();
-			$data['url']           = vsprintf( get_theme_support( 'custom-header', 'default-image' ), $directory_args );
+			$data['url']           = _wp_format_theme_directory_uri_placeholders( get_theme_support( 'custom-header', 'default-image' ) );
 			$data['thumbnail_url'] = $data['url'];
 			if ( ! empty( $_wp_default_headers ) ) {
 				foreach ( (array) $_wp_default_headers as $default_header ) {
-					$url = vsprintf( $default_header['url'], $directory_args );
+					$url = _wp_format_theme_directory_uri_placeholders( $default_header['url'] );
 					if ( $data['url'] === $url ) {
 						$data                  = $default_header;
 						$data['url']           = $url;
-						$data['thumbnail_url'] = vsprintf( $data['thumbnail_url'], $directory_args );
+						$data['thumbnail_url'] = _wp_format_theme_directory_uri_placeholders( $data['thumbnail_url'] );
 						break;
 					}
 				}

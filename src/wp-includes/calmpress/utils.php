@@ -789,3 +789,22 @@ function current_site_url(): string {
 
 	return trailingslashit( site_url() );
 }
+
+/**
+ * Escape percent-encoded bytes in a URL format string.
+ *
+ * Double percent signs in URL escapes such as `%C3` so printf() and sprintf() output them literally.
+ *
+ * @since 1.0.0
+ *
+ * @param string $format URL format string.
+ *
+ * @return string Format string with URL escapes protected.
+ */
+function escape_url_octets_for_printf( string $format ): string {
+	return preg_replace_callback(
+		'/%(?:%|[a-f0-9]{2})/i',
+		static fn ( array $match ): string => '%%' === $match[0] ? '%%' : '%' . $match[0],
+		$format
+	);
+}

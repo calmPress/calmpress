@@ -36,6 +36,7 @@ const MAP = [
 	'calmpress\identity\Site_Icon'                      => __DIR__ . '/identity/class-site-icon.php',
 	'calmpress\identity\Logo'                           => __DIR__ . '/identity/class-logo.php',
 	'calmpress\site\Site'                               => __DIR__ . '/site/class-site.php',
+	'calmpress\site\Utils'                              => __DIR__ . '/site/class-utils.php',
 	'calmpress\filesystem\Path_Lock'                    => __DIR__ . '/filesystem/class-path-lock.php',
 	'calmpress\filesystem\File_Modification_Access'     => __DIR__ . '/filesystem/class-file-modification-access.php',
 	'calmpress\filesystem\Marker_File_Exception'        => __DIR__ . '/filesystem/class-marker-file-exception.php',

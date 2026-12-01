@@ -5272,7 +5272,7 @@ class WP_Customize_Manager {
 				$this,
 				'header_image',
 				array(
-					'default'        => sprintf( get_theme_support( 'custom-header', 'default-image' ), get_template_directory_uri(), get_stylesheet_directory_uri() ),
+					'default'        => _wp_format_theme_directory_uri_placeholders( get_theme_support( 'custom-header', 'default-image' ) ),
 					'theme_supports' => 'custom-header',
 				)
 			)

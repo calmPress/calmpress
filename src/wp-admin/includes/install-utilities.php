@@ -406,6 +406,43 @@ function installation_network_settings( string $install_type, string $domain, st
 }
 
 /**
+ * Generate Apache rewrite rules for a subdirectory network.
+ *
+ * @since calmPress 1.0.0
+ *
+ * @param string $path      Network URL path, with leading and trailing slashes.
+ * @param string $core_path Optional path to core files relative to the network path.
+ *
+ * @return string Apache rewrite rules.
+ */
+function network_subdirectory_rewrite_rules( string $path, string $core_path = '' ): string {
+	// Include UTF-8 bytes so Apache can match localized site names in the decoded URL path.
+	$segment      = '[_0-9a-zA-Z\x80-\xFF-]+';
+	$asset_prefix = "{$segment}/";
+
+	if ( '' !== $core_path ) {
+		$asset_prefix = "(?:{$segment}/)?";
+	}
+
+	return <<<HTACCESS
+	RewriteEngine On
+	RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+	RewriteBase {$path}
+	RewriteRule ^index\.php$ - [L]
+	RewriteRule (^|/)\. - [F]
+	RewriteRule ^(?:{$segment}/)?wp-includes/.*\.php$ - [F]
+	RewriteRule ^(?:{$segment}/)?wp-content/.*\.php$ - [F]
+	RewriteRule ^({$segment}/)?wp-admin$ \$1wp-admin/ [R=301,L]
+	RewriteCond %{REQUEST_FILENAME} -f [OR]
+	RewriteCond %{REQUEST_FILENAME} -d
+	RewriteRule ^ - [L]
+	RewriteRule ^{$asset_prefix}(wp-(content|admin|includes).*) {$path}{$core_path}\$1 [L]
+	RewriteRule ^{$asset_prefix}(.*\.php)$ {$path}{$core_path}\$1 [L]
+	RewriteRule . {$path}index.php [L]
+	HTACCESS;
+}
+
+/**
  * Generate .htaccess contents for the selected installation type.
  *
  * @since calmPress 1.0.0
@@ -423,22 +460,7 @@ function installation_htaccess_contents( string $install_type, string $path ): s
 	}
 
 	$htaccess_rewrite     = match ( $install_type ) {
-		'network_subdirectory' => <<<HTACCESS
-	RewriteEngine On
-	RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-	RewriteBase {$path}
-	RewriteRule ^index\.php$ - [L]
-	RewriteRule (^|/)\. - [F]
-	RewriteRule ^(?:[_0-9a-zA-Z-]+/)?wp-includes/.*\.php$ - [F]
-	RewriteRule ^(?:[_0-9a-zA-Z-]+/)?wp-content/.*\.php$ - [F]
-	RewriteRule ^([_0-9a-zA-Z-]+/)?wp-admin$ \$1wp-admin/ [R=301,L]
-	RewriteCond %{REQUEST_FILENAME} -f [OR]
-	RewriteCond %{REQUEST_FILENAME} -d
-	RewriteRule ^ - [L]
-	RewriteRule ^[_0-9a-zA-Z-]+/(wp-(content|admin|includes).*) {$path}\$1 [L]
-	RewriteRule ^[_0-9a-zA-Z-]+/(.*\.php)$ {$path}\$1 [L]
-	RewriteRule . {$path}index.php [L]
-	HTACCESS,
+		'network_subdirectory' => network_subdirectory_rewrite_rules( $path ),
 		'network_subdomain'    => <<<HTACCESS
 	RewriteEngine On
 	RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]

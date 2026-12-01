@@ -1099,6 +1099,25 @@ class Tests_Multisite_Site extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Verify site insertion enforces the full encoded path storage limit.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_wp_insert_site_checks_full_encoded_path_length(): void {
+		$network = get_network();
+		$path    = '/' . str_repeat( 'a', 264 ) . '/' . str_repeat( '%E6%97%A5', 84 ) . 'a/';
+		$site_id = wp_insert_site( [ 'domain' => $network->domain, 'path' => $path ] );
+
+		$this->assertIsInt( $site_id );
+		$this->assertSame( $path, get_site( $site_id )->path );
+
+		$error = wp_insert_site( [ 'domain' => $network->domain, 'path' => $path . 'a/' ] );
+
+		$this->assertWPError( $error );
+		$this->assertSame( 'site_address_too_long', $error->get_error_code() );
+	}
+
+	/**
 	 * @ticket 40364
 	 */
 	public function test_wp_insert_site_empty_domain() {

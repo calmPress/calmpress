@@ -281,6 +281,23 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 		$this->assertStringContainsString( sprintf( 'src="%s"', $default ), $html );
 	}
 
+	/**
+	 * Verify header image URLs preserve percent escapes and expand theme URI placeholders.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_get_custom_header_preserves_encoded_urls(): void {
+		$filename = '/caf%C3%A9.jpg';
+		$url      = get_template_directory_uri() . $filename;
+
+		$this->add_theme_support( [ 'default-image' => $url ] );
+		$this->assertSame( $url, get_custom_header()->url );
+
+		$this->add_theme_support( [ 'default-image' => '%1$s' . $filename ] );
+		$this->assertSame( $url, get_custom_header()->url );
+		$this->assertSame( sanitize_url( $url ), get_header_image() );
+	}
+
 	public function test_get_header_video_url() {
 		$this->add_theme_support( array( 'video' => true ) );
 

@@ -107,6 +107,7 @@ function get_network_by_path( $domain, $path, $segments = null ) {
  *
  * @since 3.9.0
  * @since 4.7.0 Updated to always return a `WP_Site` object.
+ * @since calmPress 1.0.0 Preserves `0` as a directory name in the site path.
  *
  * @param string   $domain   Domain to check.
  * @param string   $path     Path to check.
@@ -114,7 +115,7 @@ function get_network_by_path( $domain, $path, $segments = null ) {
  * @return WP_Site|false Site object if successful. False when no site is found.
  */
 function get_site_by_path( $domain, $path, $segments = null ) {
-	$path_segments = array_filter( explode( '/', trim( $path, '/' ) ) );
+	$path_segments = array_filter( explode( '/', trim( $path, '/' ) ), 'strlen' );
 
 	/**
 	 * Filters the number of path segments to consider when searching for a site.
@@ -234,6 +235,7 @@ function get_site_by_path( $domain, $path, $segments = null ) {
  * so that either an error can be shown or a redirect can occur.
  *
  * @since 4.6.0
+ * @since calmPress 1.0.0 Supports localized subsite addresses.
  * @access private
  *
  * @global WP_Network $current_site The current network.
@@ -243,6 +245,7 @@ function get_site_by_path( $domain, $path, $segments = null ) {
  * @param string $path      The requested path.
  * @param bool   $subdomain Optional. Whether a subdomain (true) or subdirectory (false) configuration.
  *                          Default false.
+ *
  * @return bool|string True if bootstrap successfully populated `$current_blog` and `$current_site`.
  *                     False if bootstrap could not be properly completed.
  *                     Redirect URL if parts exist, but the request as a whole can not be fulfilled.
@@ -262,17 +265,24 @@ function ms_load_current_site_and_network( $domain, $path, $subdomain = false ) 
 			$current_site->blog_id = BLOGID_CURRENT_SITE;
 		}
 
-		if ( 0 === strcasecmp( $current_site->domain, $domain ) && 0 === strcasecmp( $current_site->path, $path ) ) {
-			$current_blog = get_site_by_path( $domain, $path );
-		} elseif ( '/' !== $current_site->path && 0 === strcasecmp( $current_site->domain, $domain ) && 0 === stripos( $path, $current_site->path ) ) {
+		$lookup_path = $path;
+
+		// Apply subdirectory naming rules only on the network domain.
+		if ( ! $subdomain && 0 === strcasecmp( $domain, $current_site->domain ) ) {
+			$lookup_path = \calmpress\site\Utils::canonical_request_path( $path, $current_site->path ) ?: $current_site->path;
+		}
+
+		if ( 0 === strcasecmp( $current_site->domain, $domain ) && 0 === strcasecmp( $current_site->path, $lookup_path ) ) {
+			$current_blog = get_site_by_path( $domain, $lookup_path );
+		} elseif ( '/' !== $current_site->path && 0 === strcasecmp( $current_site->domain, $domain ) && 0 === stripos( $lookup_path, $current_site->path ) ) {
 			/*
 			 * If the current network has a path and also matches the domain and path of the request,
 			 * we need to look for a site using the first path segment following the network's path.
 			 */
-			$current_blog = get_site_by_path( $domain, $path, 1 + count( explode( '/', trim( $current_site->path, '/' ) ) ) );
+			$current_blog = get_site_by_path( $domain, $lookup_path, 1 + count( explode( '/', trim( $current_site->path, '/' ) ) ) );
 		} else {
 			// Otherwise, use the first path segment (as usual).
-			$current_blog = get_site_by_path( $domain, $path, 1 );
+			$current_blog = get_site_by_path( $domain, $lookup_path, 1 );
 		}
 	} elseif ( ! $subdomain ) {
 		/*
@@ -312,11 +322,20 @@ function ms_load_current_site_and_network( $domain, $path, $subdomain = false ) 
 			do_action( 'ms_network_not_found', $domain, $path );
 
 			return false;
-		} elseif ( $path === $current_site->path ) {
-			$current_blog = get_site_by_path( $domain, $path );
+		}
+
+		$lookup_path = $path;
+
+		// Apply subdirectory naming rules only on the network domain.
+		if ( 0 === strcasecmp( $domain, $current_site->domain ) ) {
+			$lookup_path = \calmpress\site\Utils::canonical_request_path( $path, $current_site->path ) ?: $current_site->path;
+		}
+
+		if ( $lookup_path === $current_site->path ) {
+			$current_blog = get_site_by_path( $domain, $lookup_path );
 		} else {
 			// Search the network path + one more path segment (on top of the network path).
-			$current_blog = get_site_by_path( $domain, $path, substr_count( $current_site->path, '/' ) );
+			$current_blog = get_site_by_path( $domain, $lookup_path, substr_count( $current_site->path, '/' ) );
 		}
 	} else {
 		// Find the site by the domain and at most the first path segment.

@@ -394,6 +394,7 @@ function network_step1( $errors = false ) {
  * Prints step 2 for Network installation process.
  *
  * @since 3.0.0
+ * @since calmPress 1.0.0 Shows the localized Apache rewrite rules for subdirectory networks.
  *
  * @global wpdb $wpdb     WordPress database abstraction object.
  *
@@ -453,10 +454,6 @@ function network_step2( $errors = false ) {
 			<?php
 		}
 	}
-
-	$subdir_match          = $subdomain_install ? '' : '([_0-9a-zA-Z-]+/)?';
-	$subdir_replacement_01 = $subdomain_install ? '' : '$1';
-	$subdir_replacement_12 = $subdomain_install ? '$1' : '$2';
 
 	if ( $_POST || ! is_multisite() ) {
 		?>
@@ -542,11 +539,9 @@ define( 'BLOG_ID_CURRENT_SITE', 1 );
 
 	} else { // End is_nginx(). Construct an .htaccess file instead:
 
-		$htaccess_file = <<<EOF
-<files wp-config.php>
-order allow,deny
-deny from all
-</files>
+		require_once ABSPATH . 'wp-admin/includes/install-utilities.php';
+
+		$rewrite_rules = <<<RULES
 RewriteEngine On
 RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 RewriteBase {$base}
@@ -555,14 +550,26 @@ RewriteRule (^|/)\. - [F]
 RewriteRule ^wp-includes/(.*)\.php$ - [F]
 RewriteRule ^wp-content/(.*)\.php$ - [F]
 # add a trailing slash to /wp-admin
-RewriteRule ^{$subdir_match}wp-admin$ {$subdir_replacement_01}wp-admin/ [R=301,L]
+RewriteRule ^wp-admin$ wp-admin/ [R=301,L]
 
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]
-RewriteRule ^{$subdir_match}(wp-(content|admin|includes).*) {$rewrite_base}{$subdir_replacement_12} [L]
-RewriteRule ^{$subdir_match}(.*\.php)$ {$rewrite_base}$subdir_replacement_12 [L]
+RewriteRule ^(wp-(content|admin|includes).*) {$rewrite_base}\$1 [L]
+RewriteRule ^(.*\.php)$ {$rewrite_base}\$1 [L]
 RewriteRule . index.php [L]
+RULES;
+
+		if ( ! $subdomain_install ) {
+			$rewrite_rules = network_subdirectory_rewrite_rules( $base, $rewrite_base );
+		}
+
+		$htaccess_file = <<<EOF
+<files wp-config.php>
+order allow,deny
+deny from all
+</files>
+{$rewrite_rules}
 
 <IfModule mod_deflate.c>
   AddOutputFilterByType DEFLATE application/javascript

@@ -501,6 +501,7 @@ function wp_normalize_site_data( $data ) {
  * Validates data for a site prior to inserting or updating in the database.
  *
  * @since 5.1.0
+ * @since calmPress 1.0.0 Validates the stored path length.
  *
  * @param WP_Error     $errors   Error object, passed by reference. Will contain validation errors if
  *                               any occurred.
@@ -518,6 +519,8 @@ function wp_validate_site_data( $errors, $data, $old_site = null ) {
 	// A path must always be present.
 	if ( empty( $data['path'] ) ) {
 		$errors->add( 'site_empty_path', __( 'Site path must not be empty.' ) );
+	} elseif ( strlen( $data['path'] ) > \calmpress\site\Utils::MAX_PATH_LENGTH ) {
+		$errors->add( 'site_address_too_long', __( 'The site address is too long. Enter a shorter address.' ) );
 	}
 
 	// A network ID must always be present.
@@ -689,9 +692,10 @@ function wp_initialize_site( $site_id, array $args = array() ) {
 	// Install default site content.
 	wp_install_defaults( $args['user_id'] );
 
-	// Set the site administrator.
-	add_user_to_blog( $site->id, $args['user_id'], 'administrator' );
-	update_option( 'admin_user_id', $args['user_id'] );
+	if ( ! empty( $args['user_id'] ) ) {
+		add_user_to_blog( $site->id, $args['user_id'], 'administrator' );
+		update_option( 'admin_user_id', $args['user_id'] );
+	}
 
 	if ( $switch ) {
 		restore_current_blog();

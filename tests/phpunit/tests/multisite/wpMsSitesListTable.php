@@ -19,6 +19,39 @@ class Tests_Multisite_wpMsSitesListTable extends WP_UnitTestCase {
 		$this->table = _get_list_table( 'WP_MS_Sites_List_Table', array( 'screen' => 'ms-sites' ) );
 	}
 
+	/**
+	 * Verify decode_path_for_display() decodes localized directory names.
+	 *
+	 * @since calmPress 1.0.0
+	 *
+	 * @dataProvider data_site_addresses
+	 *
+	 * @param string $stored    Encoded path segment.
+	 * @param string $displayed Site address as displayed in the list.
+	 */
+	public function test_decode_path_for_display_decodes_stored_address( string $stored, string $displayed ): void {
+		$decode = new ReflectionMethod( WP_MS_Sites_List_Table::class, 'decode_path_for_display' );
+
+		$this->assertSame( '/base/' . $displayed . '/', $decode->invoke( $this->table, '/base/' . $stored . '/' ) );
+	}
+
+	/**
+	 * Provide localized and legacy ASCII addresses.
+	 *
+	 * @since calmPress 1.0.0
+	 *
+	 * @return array Test cases.
+	 */
+	public static function data_site_addresses(): array {
+		return [
+			'Hebrew'         => [ '%D7%97%D7%93%D7%A9%D7%95%D7%AA', 'חדשות' ],
+			'accented'       => [ 'caf%C3%A9', 'café' ],
+			'Japanese'       => [ '%E6%97%A5%E6%9C%AC%E8%AA%9E', '日本語' ],
+			'combining mark' => [ 'cafe%CC%81', "cafe\u{0301}" ],
+			'ASCII'          => [ 'my-site-20', 'my-site-20' ],
+		];
+	}
+
 	public static function wpSetUpBeforeClass( WP_UnitTest_Factory $factory ) {
 		self::$site_ids = array(
 			'wordpress.org/'          => array(
