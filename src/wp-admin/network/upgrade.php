@@ -36,10 +36,6 @@ switch ( $action ) {
 	case 'upgrade':
 		$n = ( isset( $_GET['n'] ) ) ? (int) $_GET['n'] : 0;
 
-		if ( $n < 5 ) {
-			update_site_option( 'calmpress_wpmu_upgrade_site', calmpress_version() );
-		}
-
 		$site_ids = get_sites(
 			array(
 				'deleted'                => 0,
@@ -54,6 +50,7 @@ switch ( $action ) {
 			)
 		);
 		if ( empty( $site_ids ) ) {
+			update_site_option( 'calmpress_wpmu_upgrade_site', calmpress_version() );
 			echo '<p>' . __( 'All done!' ) . '</p>';
 			break;
 		}
@@ -82,6 +79,19 @@ switch ( $action ) {
 						__( 'Warning! Problem updating %1$s. Your server may not be able to connect to sites running on it. Error message: %2$s' ),
 						$siteurl,
 						'<em>' . $response->get_error_message() . '</em>'
+					)
+				);
+			}
+
+			$status = wp_remote_retrieve_response_code( $response );
+
+			if ( 200 !== (int) $status ) {
+				wp_die(
+					sprintf(
+						/* translators: 1: Site upgrade URL, 2: HTTP response code. */
+						__( 'The site database upgrade at <a href="%1$s">%1$s</a> returned HTTP %2$d.' ),
+						esc_url( $upgrade_url ),
+						$status
 					)
 				);
 			}

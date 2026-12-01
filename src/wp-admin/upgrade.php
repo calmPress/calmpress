@@ -21,6 +21,10 @@ nocache_headers();
 
 require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
+if ( is_blog_installed() ) {
+	calmpress_check_database_upgrade_version( __get_option( 'db_version' ) );
+}
+
 delete_site_transient( 'update_core' );
 
 if ( isset( $_GET['step'] ) ) {
