@@ -332,7 +332,6 @@ function media_handle_upload( $file_id, $post_id, $post_data = array(), $overrid
 	$ext  = pathinfo( $name, PATHINFO_EXTENSION );
 	$name = wp_basename( $name, ".$ext" );
 
-	$url     = $file['url'];
 	$type    = $file['type'];
 	$file    = $file['file'];
 	$title   = sanitize_text_field( $name );
@@ -425,7 +424,6 @@ function media_handle_upload( $file_id, $post_id, $post_data = array(), $overrid
 	$attachment = array_merge(
 		array(
 			'post_mime_type' => $type,
-			'guid'           => $url,
 			'post_parent'    => $post_id,
 			'post_title'     => $title,
 			'post_content'   => $content,
@@ -499,7 +497,6 @@ function media_handle_sideload( $file_array, $post_id = 0, $desc = null, $post_d
 		return new WP_Error( 'upload_error', $file['error'] );
 	}
 
-	$url     = $file['url'];
 	$type    = $file['type'];
 	$file    = $file['file'];
 	$title   = preg_replace( '/\.[^.]+$/', '', wp_basename( $file ) );
@@ -526,7 +523,6 @@ function media_handle_sideload( $file_array, $post_id = 0, $desc = null, $post_d
 	$attachment = array_merge(
 		array(
 			'post_mime_type' => $type,
-			'guid'           => $url,
 			'post_parent'    => $post_id,
 			'post_title'     => $title,
 			'post_content'   => $content,

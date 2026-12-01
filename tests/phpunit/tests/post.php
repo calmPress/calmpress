@@ -60,6 +60,29 @@ class Tests_Post extends WP_UnitTestCase {
 		remove_role( 'grammarian' );
 	}
 
+	/**
+	 * Verify new posts get distinct UUID GUIDs that survive updates.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_wp_insert_post_generates_distinct_uuid_guids(): void {
+		$first_id    = self::factory()->post->create( [ 'post_status' => 'draft' ] );
+		$second_id   = self::factory()->post->create();
+		$first_guid  = get_the_guid( $first_id );
+		$second_guid = get_the_guid( $second_id );
+
+		foreach ( [ $first_guid, $second_guid ] as $guid ) {
+			$this->assertStringStartsWith( 'urn:uuid:', $guid );
+			$this->assertTrue( wp_is_uuid( substr( $guid, strlen( 'urn:uuid:' ) ), 4 ) );
+		}
+
+		$this->assertNotSame( $first_guid, $second_guid );
+
+		wp_update_post( [ 'ID' => $first_id, 'post_status' => 'publish' ] );
+
+		$this->assertSame( $first_guid, get_the_guid( $first_id ) );
+	}
+
 	public function test_parse_post_content_single_page() {
 		global $multipage, $pages, $numpages;
 

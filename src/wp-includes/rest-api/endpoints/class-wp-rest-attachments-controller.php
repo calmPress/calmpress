@@ -329,7 +329,6 @@ class WP_REST_Attachments_Controller extends WP_REST_Posts_Controller {
 		$name_parts = pathinfo( $name );
 		$name       = trim( substr( $name, 0, -( 1 + strlen( $name_parts['extension'] ) ) ) );
 
-		$url  = $file['url'];
 		$type = $file['type'];
 		$file = $file['file'];
 
@@ -352,7 +351,6 @@ class WP_REST_Attachments_Controller extends WP_REST_Posts_Controller {
 		$attachment = $this->prepare_item_for_database( $request );
 
 		$attachment->post_mime_type = $type;
-		$attachment->guid           = $url;
 
 		// If the title was not set, use the original filename.
 		if ( empty( $attachment->post_title ) && ! empty( $files['file']['name'] ) ) {
@@ -759,7 +757,6 @@ class WP_REST_Attachments_Controller extends WP_REST_Posts_Controller {
 		// Check request fields and assign default values.
 		$new_attachment_post                 = $this->prepare_item_for_database( $request );
 		$new_attachment_post->post_mime_type = $saved['mime-type'];
-		$new_attachment_post->guid           = $uploads['url'] . "/$filename";
 
 		// Unset ID so wp_insert_attachment generates a new ID.
 		unset( $new_attachment_post->ID );

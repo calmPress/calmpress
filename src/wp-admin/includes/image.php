@@ -545,7 +545,6 @@ function wp_copy_parent_attachment_properties( $cropped, $parent_attachment_id, 
 		'post_title'     => $use_original_title ? $parent->post_title : wp_basename( $cropped ),
 		'post_content'   => $use_original_description ? $parent->post_content : $url,
 		'post_mime_type' => $image_type,
-		'guid'           => $url,
 		'context'        => $context,
 	);
 

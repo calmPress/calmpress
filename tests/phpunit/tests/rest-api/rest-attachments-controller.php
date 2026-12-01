@@ -1212,6 +1212,8 @@ class WP_Test_REST_Attachments_Controller extends WP_Test_REST_Post_Type_Control
 		$this->assertSame( 'image', $data['media_type'] );
 
 		$attachment = get_post( $data['id'] );
+		$this->assertStringStartsWith( 'urn:uuid:', $data['guid']['rendered'] );
+		$this->assertStringStartsWith( wp_get_upload_dir()['baseurl'] . '/', $data['source_url'] );
 		$this->assertSame( 'My title is very cool', $data['title']['raw'] );
 		$this->assertSame( 'My title is very cool', $attachment->post_title );
 		$this->assertSame( 'This is a better caption.', $data['caption']['raw'] );
@@ -2876,6 +2878,8 @@ class WP_Test_REST_Attachments_Controller extends WP_Test_REST_Post_Type_Control
 		$this->assertSame( 201, $response->get_status() );
 		$this->assertSame( rest_url( '/wp/v2/media/' . $item['id'] ), $response->get_headers()['Location'] );
 
+		$this->assertStringStartsWith( 'urn:uuid:', $item['guid']['rendered'] );
+		$this->assertStringStartsWith( wp_get_upload_dir()['baseurl'] . '/', $item['source_url'] );
 		$this->assertStringEndsWith( '-edited.jpg', $item['media_details']['file'] );
 		$this->assertArrayHasKey( 'parent_image', $item['media_details'] );
 		$this->assertSame( (string) $attachment, $item['media_details']['parent_image']['attachment_id'] );

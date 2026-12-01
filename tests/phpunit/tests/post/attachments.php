@@ -19,10 +19,10 @@ class Tests_Post_Attachments extends WP_UnitTestCase {
 	 * @since calmPress 1.0.0
 	 */
 	public function test_network_attachment_status_and_queries() {
-		$attachment_url = 'https://example.org/network-icon.jpg';
+		$attachment_url = wp_get_upload_dir()['baseurl'] . '/network-icon.jpg';
 		$attachment_id  = self::factory()->attachment->create(
 			[
-				'guid'        => $attachment_url,
+				'file'        => 'network-icon.jpg',
 				'post_status' => 'network',
 			]
 		);

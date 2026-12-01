@@ -167,9 +167,8 @@ if ( ! function_exists( 'wp_install_defaults' ) ) :
 		global $wpdb, $wp_rewrite, $table_prefix;
 
 		// First post.
-		$now             = current_time( 'mysql' );
-		$now_gmt         = current_time( 'mysql', 1 );
-		$first_post_guid = get_option( 'home' ) . '/' . uniqid();
+		$now     = current_time( 'mysql' );
+		$now_gmt = current_time( 'mysql', 1 );
 
 		if ( is_multisite() ) {
 			$first_post = get_site_option( 'first_post' );
@@ -205,7 +204,7 @@ if ( ! function_exists( 'wp_install_defaults' ) ) :
 				'post_name'             => sanitize_title( _x( 'hello-world', 'Default post slug' ) ),
 				'post_modified'         => $now,
 				'post_modified_gmt'     => $now_gmt,
-				'guid'                  => $first_post_guid,
+				'guid'                  => 'urn:uuid:' . wp_generate_uuid4(),
 				'comment_count'         => 1,
 				'comment_status'        => 'closed',
 				'to_ping'               => '',
@@ -276,7 +275,6 @@ To get started with moderating, editing, and deleting comments, please visit the
 			);
 		}
 
-		$first_post_guid = get_option( 'home' ) . '/' . uniqid();
 		$wpdb->insert(
 			$wpdb->posts,
 			array(
@@ -291,7 +289,7 @@ To get started with moderating, editing, and deleting comments, please visit the
 				'post_name'             => __( 'sample-page' ),
 				'post_modified'         => $now,
 				'post_modified_gmt'     => $now_gmt,
-				'guid'                  => $first_post_guid,
+				'guid'                  => 'urn:uuid:' . wp_generate_uuid4(),
 				'post_type'             => 'page',
 				'to_ping'               => '',
 				'pinged'                => '',

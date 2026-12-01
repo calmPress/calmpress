@@ -942,7 +942,6 @@ endif;
 			'post_title'     => $filename,
 			'post_content'   => $url,
 			'post_mime_type' => $type,
-			'guid'           => $url,
 			'context'        => 'custom-header',
 		);
 

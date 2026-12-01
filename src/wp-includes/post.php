@@ -5023,7 +5023,7 @@ function wp_insert_post( $postarr, $wp_error = false, $fire_after_hooks = true )
 
 	// Set GUID.
 	if ( ! $update && '' === $current_guid ) {
-		$wpdb->update( $wpdb->posts, array( 'guid' => get_option( 'home' ) . '/' . uniqid() ), $where );
+		$wpdb->update( $wpdb->posts, array( 'guid' => 'urn:uuid:' . wp_generate_uuid4() ), $where );
 	}
 
 	if ( 'attachment' === $postarr['post_type'] ) {
@@ -6864,14 +6864,6 @@ function wp_get_attachment_url( $attachment_id = 0 ) {
 		}
 	}
 
-	/*
-	 * If any of the above options failed, Fallback on the GUID as used pre-2.7,
-	 * not recommended to rely upon this.
-	 */
-	if ( ! $url ) {
-		$url = get_the_guid( $post->ID );
-	}
-
 	// On SSL front end, URLs should be HTTPS.
 	if ( is_ssl() && ! is_admin() && 'wp-login.php' !== $pagenow ) {
 		$url = set_url_scheme( $url );
@@ -7781,6 +7773,7 @@ function clean_attachment_cache( $id, $clean_terms = false ) {
  * Hook for managing future post transitions to published.
  *
  * @since 2.3.0
+ * @since calmPress 1.0.0 Uses a UUID URN when publishing a post with an empty GUID.
  * @access private
  *
  * @see wp_clear_scheduled_hook()
@@ -7796,7 +7789,7 @@ function _transition_post_status( $new_status, $old_status, $post ) {
 	if ( 'publish' !== $old_status && 'publish' === $new_status ) {
 		// Reset GUID if transitioning to publish and it is empty.
 		if ( '' === get_the_guid( $post->ID ) ) {
-			$wpdb->update( $wpdb->posts, array( 'guid' => get_option( 'home' ) . '/' . uniqid() ), array( 'ID' => $post->ID ) );
+			$wpdb->update( $wpdb->posts, array( 'guid' => 'urn:uuid:' . wp_generate_uuid4() ), array( 'ID' => $post->ID ) );
 		}
 	}
 
