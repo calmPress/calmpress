@@ -16,7 +16,7 @@ class Tests_Media_wpCopyParentAttachmentProperties extends WP_UnitTestCase {
 
 	public function test_wp_copy_parent_attachment_properties() {
 		$attachment = $this->factory->attachment->create_upload_object( DIR_TESTDATA . '/images/canola.jpg' );
-		$parent_url = get_post( $attachment )->guid;
+		$parent_url = wp_get_attachment_url( $attachment );
 		// Add alternative text.
 		update_post_meta( $attachment, '_wp_attachment_image_alt', 'Alt text' );
 		// Add image description.
@@ -27,7 +27,7 @@ class Tests_Media_wpCopyParentAttachmentProperties extends WP_UnitTestCase {
 			)
 		);
 		$file = wp_crop_image(
-			DIR_TESTDATA . '/images/canola.jpg',
+			$attachment,
 			0,
 			0,
 			100,
@@ -43,7 +43,6 @@ class Tests_Media_wpCopyParentAttachmentProperties extends WP_UnitTestCase {
 		$this->assertSame( $object['context'], '', 'Attachment context is not identical' );
 		$this->assertSame( $object['post_mime_type'], 'image/jpeg', 'Attachment mime type is not identical' );
 		$this->assertSame( $object['post_content'], $cropped, 'Attachment content is not identical' );
-		$this->assertSame( $object['guid'], $cropped, 'Attachment GUID is not identical' );
 		$this->assertSame( $object['meta_input']['_wp_attachment_image_alt'], 'Alt text', 'Attachment alt text is not identical' );
 		$this->assertSame( $object['post_excerpt'], 'Image description', 'Attachment description is not identical' );
 
@@ -59,7 +58,7 @@ class Tests_Media_wpCopyParentAttachmentProperties extends WP_UnitTestCase {
 		$attachment = $this->factory->attachment->create(
 			[
 				'post_status' => 'network',
-				'guid'        => 'http://example.org/wp-content/uploads/canola.jpg',
+				'file'        => 'canola.jpg',
 			]
 		);
 

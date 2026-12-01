@@ -22,7 +22,7 @@ class Tests_Post_WpGetAttachmentLink extends WP_UnitTestCase {
 	public static function set_up_before_class() {
 		parent::set_up_before_class();
 
-		self::$attachment = self::factory()->attachment->create();
+		self::$attachment = self::factory()->attachment->create( [ 'file' => 'attachment.jpg' ] );
 	}
 
 	/**
