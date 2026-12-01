@@ -418,14 +418,15 @@ https://w.org</a>',
 	}
 
 	public function test_wp_prepare_attachment_for_js() {
-		// Attachment without media.
+		// Attachment with a file path and no MIME type.
 		$id   = wp_insert_attachment(
 			array(
 				'post_status'           => 'publish',
 				'post_title'            => 'Prepare',
 				'post_content_filtered' => 'Prepare',
 				'post_type'             => 'post',
-			)
+			),
+			'prepare.jpg'
 		);
 		$post = get_post( $id );
 
@@ -435,8 +436,7 @@ https://w.org</a>',
 		$this->assertSame( '', $prepped['mime'] );
 		$this->assertSame( '', $prepped['type'] );
 		$this->assertSame( '', $prepped['subtype'] );
-		// #21963, there will be a GUID always, so there will be a URL.
-		$this->assertNotEquals( '', $prepped['url'] );
+		$this->assertSame( wp_get_upload_dir()['baseurl'] . '/prepare.jpg', $prepped['url'] );
 		$this->assertSame( site_url( 'wp-includes/images/media/default.svg' ), $prepped['icon'] );
 
 		// Fake a mime.
