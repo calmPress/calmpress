@@ -501,7 +501,7 @@ function wp_normalize_site_data( $data ) {
  * Validates data for a site prior to inserting or updating in the database.
  *
  * @since 5.1.0
- * @since calmPress 1.0.0 Validates the stored path length.
+ * @since calmPress 1.0.0 Validates the stored domain and path lengths.
  *
  * @param WP_Error     $errors   Error object, passed by reference. Will contain validation errors if
  *                               any occurred.
@@ -514,6 +514,8 @@ function wp_validate_site_data( $errors, $data, $old_site = null ) {
 	// A domain must always be present.
 	if ( empty( $data['domain'] ) ) {
 		$errors->add( 'site_empty_domain', __( 'Site domain must not be empty.' ) );
+	} elseif ( mb_strlen( $data['domain'], 'UTF-8' ) > \calmpress\site\Utils::MAX_DOMAIN_LENGTH ) {
+		$errors->add( 'site_domain_too_long', __( 'The domain name is too long.' ) );
 	}
 
 	// A path must always be present.

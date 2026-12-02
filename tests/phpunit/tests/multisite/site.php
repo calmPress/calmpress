@@ -1099,6 +1099,24 @@ class Tests_Multisite_Site extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Verify site insertion stores a 253-character hostname and rejects a longer one.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_wp_insert_site_checks_domain_length(): void {
+		$domain  = str_repeat( str_repeat( 'a', 63 ) . '.', 3 ) . str_repeat( 'b', 61 );
+		$site_id = wp_insert_site( [ 'domain' => $domain, 'path' => '/' ] );
+
+		$this->assertIsInt( $site_id );
+		$this->assertSame( $domain, get_site( $site_id )->domain );
+
+		$error = wp_insert_site( [ 'domain' => $domain . 'b', 'path' => '/' ] );
+
+		$this->assertWPError( $error );
+		$this->assertSame( 'site_domain_too_long', $error->get_error_code() );
+	}
+
+	/**
 	 * Verify site insertion enforces the full encoded path storage limit.
 	 *
 	 * @since calmPress 1.0.0

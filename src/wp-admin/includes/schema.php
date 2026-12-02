@@ -231,7 +231,7 @@ CREATE TABLE $wpdb->posts (
 	$ms_global_tables = "CREATE TABLE $wpdb->blogs (
 	blog_id bigint(20) unsigned NOT NULL auto_increment,
 	site_id bigint(20) unsigned NOT NULL default '0',
-	domain varchar(200) NOT NULL default '',
+	domain varchar(253) NOT NULL default '',
 	path varchar(1024) NOT NULL default '',
 	registered datetime NOT NULL default '0000-00-00 00:00:00',
 	last_updated datetime NOT NULL default '0000-00-00 00:00:00',
@@ -265,7 +265,7 @@ CREATE TABLE $wpdb->registration_log (
 ) $charset_collate;
 CREATE TABLE $wpdb->site (
 	id bigint(20) unsigned NOT NULL auto_increment,
-	domain varchar(200) NOT NULL default '',
+	domain varchar(253) NOT NULL default '',
 	path varchar(100) NOT NULL default '',
 	PRIMARY KEY  (id),
 	KEY domain (domain(140),path(51))
@@ -281,7 +281,7 @@ CREATE TABLE $wpdb->sitemeta (
 ) $charset_collate;
 CREATE TABLE $wpdb->signups (
 	signup_id bigint(20) unsigned NOT NULL auto_increment,
-	domain varchar(200) NOT NULL default '',
+	domain varchar(253) NOT NULL default '',
 	path varchar(100) NOT NULL default '',
 	title longtext NOT NULL,
 	user_login varchar(60) NOT NULL default '',

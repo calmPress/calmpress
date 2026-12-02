@@ -18,6 +18,13 @@ namespace calmpress\site;
 class Utils {
 
 	/**
+	 * The maximum length of a stored site domain.
+	 *
+	 * @since 1.0.0
+	 */
+	public const MAX_DOMAIN_LENGTH = 253;
+
+	/**
 	 * The maximum length in bytes of a stored site path.
 	 *
 	 * @since 1.0.0
