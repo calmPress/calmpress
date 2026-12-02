@@ -403,11 +403,11 @@ class Tests_Multisite_Bootstrap extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Verify site lookup preserves the registered path on a separate domain.
+	 * Verify site lookup preserves the registered path on a mapped domain.
 	 *
 	 * @since calmPress 1.0.0
 	 */
-	public function test_ms_load_current_site_and_network_preserves_path_on_separate_domain(): void {
+	public function test_ms_load_current_site_and_network_preserves_path_on_mapped_domain(): void {
 		global $current_blog, $current_site;
 
 		$network        = get_network();
@@ -439,6 +439,75 @@ class Tests_Multisite_Bootstrap extends WP_UnitTestCase {
 			} else {
 				wp_cache_set( 'current_network', $cached_network, 'site-options' );
 			}
+		}
+	}
+
+	/**
+	 * Verify a site created on a mapped domain uses its HTTPS root in both network modes.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_ms_load_current_site_and_network_resolves_mapped_domain_root(): void {
+		global $current_blog, $current_site;
+
+		$network        = get_network();
+		$original_blog  = $current_blog;
+		$original_site  = $current_site;
+		$cached_network = wp_cache_get( 'current_network', 'site-options' );
+		$domain         = 'separate.example.test';
+		$url            = 'https://' . $domain;
+		$creator_id     = self::factory()->user->create();
+		$was_installing = wp_installing();
+
+		try {
+			$site_id = wpmu_create_blog( $domain, '/', 'Separate domain', $creator_id, [ 'home' => $url, 'siteurl' => $url ], (int) $network->id );
+
+			$this->assertIsInt( $site_id );
+			$this->assertSame( $url, get_blog_option( $site_id, 'home' ) );
+			$this->assertSame( $url, get_blog_option( $site_id, 'siteurl' ) );
+			$this->assertSame( $url . '/wp-admin/', get_admin_url( $site_id, '', 'https' ) );
+			$this->assertContains( 'administrator', ( new WP_User( $creator_id, '', $site_id ) )->roles );
+
+			wp_cache_set( 'current_network', $network, 'site-options' );
+
+			foreach ( [ false, true ] as $subdomain ) {
+				$this->assertTrue( ms_load_current_site_and_network( $domain, '/sample-page/', $subdomain ) );
+				$this->assertSame( $site_id, (int) $current_blog->blog_id );
+				$this->assertSame( (int) $network->id, (int) $current_site->id );
+			}
+		} finally {
+			wp_installing( $was_installing );
+			$current_blog = $original_blog;
+			$current_site = $original_site;
+
+			if ( false === $cached_network ) {
+				wp_cache_delete( 'current_network', 'site-options' );
+			} else {
+				wp_cache_set( 'current_network', $cached_network, 'site-options' );
+			}
+		}
+	}
+
+	/**
+	 * Verify multisite cookie setup can run before the current site record exists.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_ms_cookie_constants_keeps_network_path_without_site_record(): void {
+		global $blog_id;
+
+		$original_blog_id = $blog_id;
+		$blog_id          = PHP_INT_MAX;
+
+		try {
+			$this->assertNull( get_site() );
+
+			ms_cookie_constants();
+
+			$this->assertSame( get_network()->path, COOKIEPATH );
+			$this->assertSame( get_network()->path, SITECOOKIEPATH );
+		} finally {
+			$blog_id = $original_blog_id;
 		}
 	}
 }
