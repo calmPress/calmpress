@@ -11,23 +11,31 @@
  * Defines Multisite cookie constants.
  *
  * @since 3.0.0
- * @since calmPress 1.0.0 Mapped domains use host-only cookies.
+ * @since calmPress 1.0.0 Mapped domains use host-only cookies scoped to their site path.
  */
 function ms_cookie_constants() {
 	$current_network = get_network();
+	$site            = get_site();
+	$mapped_domain   = false;
+	$cookie_path     = $current_network->path;
+
+	if ( null !== $site && $site->has_mapped_domain() ) {
+		$mapped_domain = true;
+		$cookie_path   = $site->path;
+	}
 
 	/**
 	 * @since 1.2.0
 	 */
 	if ( ! defined( 'COOKIEPATH' ) ) {
-		define( 'COOKIEPATH', $current_network->path );
+		define( 'COOKIEPATH', $cookie_path );
 	}
 
 	/**
 	 * @since 1.5.0
 	 */
 	if ( ! defined( 'SITECOOKIEPATH' ) ) {
-		define( 'SITECOOKIEPATH', $current_network->path );
+		define( 'SITECOOKIEPATH', $cookie_path );
 	}
 
 	/**
@@ -47,7 +55,7 @@ function ms_cookie_constants() {
 	 */
 	if ( ! defined( 'COOKIE_DOMAIN' ) && is_subdomain_install() ) {
 		// A mapped domain cannot set a cookie for the network domain.
-		if ( get_site()->has_mapped_domain() ) {
+		if ( $mapped_domain ) {
 			define( 'COOKIE_DOMAIN', '' );
 		} elseif ( ! empty( $current_network->cookie_domain ) ) {
 			define( 'COOKIE_DOMAIN', '.' . $current_network->cookie_domain );
