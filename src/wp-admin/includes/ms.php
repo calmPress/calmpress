@@ -901,11 +901,6 @@ function network_edit_site_nav( $args = array() ) {
 				'url'   => 'site-themes.php',
 				'cap'   => 'manage_sites',
 			),
-			'site-settings' => array(
-				'label' => __( 'Settings' ),
-				'url'   => 'site-settings.php',
-				'cap'   => 'manage_sites',
-			),
 		)
 	);
 
