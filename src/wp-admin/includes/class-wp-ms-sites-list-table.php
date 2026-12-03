@@ -57,19 +57,11 @@ class WP_MS_Sites_List_Table extends WP_List_Table {
 	 *
 	 * @since 3.1.0
 	 *
-	 * @global string $mode List table view mode.
 	 * @global string $s
 	 * @global wpdb   $wpdb WordPress database abstraction object.
 	 */
 	public function prepare_items() {
-		global $mode, $s, $wpdb;
-
-		if ( ! empty( $_REQUEST['mode'] ) ) {
-			$mode = 'excerpt' === $_REQUEST['mode'] ? 'excerpt' : 'list';
-			set_user_setting( 'sites_list_mode', $mode );
-		} else {
-			$mode = get_user_setting( 'sites_list_mode', 'list' );
-		}
+		global $s, $wpdb;
 
 		$per_page = $this->get_items_per_page( 'sites_network_per_page' );
 
@@ -257,21 +249,6 @@ class WP_MS_Sites_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * @global string $mode List table view mode.
-	 *
-	 * @param string $which The location of the pagination nav markup: Either 'top' or 'bottom'.
-	 */
-	protected function pagination( $which ) {
-		global $mode;
-
-		parent::pagination( $which );
-
-		if ( 'top' === $which ) {
-			$this->view_switcher( $mode );
-		}
-	}
-
-	/**
 	 * Displays extra controls between bulk actions and pagination.
 	 *
 	 * @since 5.3.0
@@ -319,17 +296,11 @@ class WP_MS_Sites_List_Table extends WP_List_Table {
 	 * @return string[] Array of column titles keyed by their column name.
 	 */
 	public function get_columns() {
-		$sites_columns = array(
-			'cb'          => '<input type="checkbox" />',
-			'blogname'    => __( 'URL' ),
-			'lastupdated' => __( 'Last Updated' ),
-			'registered'  => _x( 'Registered', 'site' ),
-			'users'       => __( 'Users' ),
-		);
-
-		if ( has_filter( 'wpmublogsaction' ) ) {
-			$sites_columns['plugins'] = __( 'Actions' );
-		}
+		$sites_columns = [
+			'cb'         => '<input type="checkbox" />',
+			'blogname'   => __( 'URL' ),
+			'site_title' => __( 'Site Title' ),
+		];
 
 		/**
 		 * Filters the displayed site columns in Sites list table.
@@ -337,7 +308,7 @@ class WP_MS_Sites_List_Table extends WP_List_Table {
 		 * @since MU (3.0.0)
 		 *
 		 * @param string[] $sites_columns An array of displayed site columns. Default 'cb',
-		 *                               'blogname', 'lastupdated', 'registered', 'users'.
+		 *                               'blogname', 'site_title'.
 		 */
 		return apply_filters( 'wpmu_blogs_columns', $sites_columns );
 	}
@@ -355,11 +326,9 @@ class WP_MS_Sites_List_Table extends WP_List_Table {
 			$blogname_orderby_text = __( 'Table ordered by Site Path.' );
 		}
 
-		return array(
-			'blogname'    => array( 'blogname', false, $blogname_abbr, $blogname_orderby_text ),
-			'lastupdated' => array( 'lastupdated', true, __( 'Last Updated' ), __( 'Table ordered by Last Updated.' ) ),
-			'registered'  => array( 'blog_id', true, _x( 'Registered', 'site' ), __( 'Table ordered by Site Registered Date.' ), 'desc' ),
-		);
+		return [
+			'blogname' => [ 'blogname', false, $blogname_abbr, $blogname_orderby_text ],
+		];
 	}
 
 	/**
@@ -435,17 +404,25 @@ class WP_MS_Sites_List_Table extends WP_List_Table {
 	}
 
 	/**
-	 * Handles the site name column output.
+	 * Displays the site title.
+	 *
+	 * @since calmPress 1.0.0
+	 *
+	 * @param array $blog Current site.
+	 */
+	public function column_site_title( $blog ): void {
+		echo esc_html( get_blog_option( (int) $blog['blog_id'], 'blogname' ) );
+	}
+
+	/**
+	 * Displays the site URL and status.
 	 *
 	 * @since 4.3.0
-	 *
-	 * @global string $mode List table view mode.
+	 * @since calmPress 1.0.0 Displays the title in a separate column.
 	 *
 	 * @param array $blog Current site.
 	 */
 	public function column_blogname( $blog ) {
-		global $mode;
-
 		$blogname = untrailingslashit( $blog['domain'] . $this->decode_path_for_display( $blog['path'] ) );
 
 		?>
@@ -461,119 +438,6 @@ class WP_MS_Sites_List_Table extends WP_List_Table {
 			?>
 		</strong>
 		<?php
-		if ( 'list' !== $mode ) {
-			switch_to_blog( $blog['blog_id'] );
-			echo '<p>';
-			printf(
-				/* translators: 1: Site title, 2: Site tagline. */
-				__( '%1$s &#8211; %2$s' ),
-				get_option( 'blogname' ),
-				'<em>' . get_option( 'blogdescription' ) . '</em>'
-			);
-			echo '</p>';
-			restore_current_blog();
-		}
-	}
-
-	/**
-	 * Handles the lastupdated column output.
-	 *
-	 * @since 4.3.0
-	 *
-	 * @global string $mode List table view mode.
-	 *
-	 * @param array $blog Current site.
-	 */
-	public function column_lastupdated( $blog ) {
-		global $mode;
-
-		if ( 'list' === $mode ) {
-			$date = __( 'Y/m/d' );
-		} else {
-			$date = __( 'Y/m/d g:i:s a' );
-		}
-
-		if ( '0000-00-00 00:00:00' === $blog['last_updated'] ) {
-			_e( 'Never' );
-		} else {
-			echo mysql2date( $date, $blog['last_updated'] );
-		}
-	}
-
-	/**
-	 * Handles the registered column output.
-	 *
-	 * @since 4.3.0
-	 *
-	 * @global string $mode List table view mode.
-	 *
-	 * @param array $blog Current site.
-	 */
-	public function column_registered( $blog ) {
-		global $mode;
-
-		if ( 'list' === $mode ) {
-			$date = __( 'Y/m/d' );
-		} else {
-			$date = __( 'Y/m/d g:i:s a' );
-		}
-
-		if ( '0000-00-00 00:00:00' === $blog['registered'] ) {
-			echo '&#x2014;';
-		} else {
-			echo mysql2date( $date, $blog['registered'] );
-		}
-	}
-
-	/**
-	 * Handles the users column output.
-	 *
-	 * @since 4.3.0
-	 *
-	 * @param array $blog Current site.
-	 */
-	public function column_users( $blog ) {
-		$user_count = wp_cache_get( $blog['blog_id'] . '_user_count', 'blog-details' );
-		if ( ! $user_count ) {
-			$blog_users = new WP_User_Query(
-				array(
-					'blog_id'     => $blog['blog_id'],
-					'fields'      => 'ID',
-					'number'      => 1,
-					'count_total' => true,
-				)
-			);
-			$user_count = $blog_users->get_total();
-			wp_cache_set( $blog['blog_id'] . '_user_count', $user_count, 'blog-details', 12 * HOUR_IN_SECONDS );
-		}
-
-		printf(
-			'<a href="%1$s">%2$s</a>',
-			esc_url( get_admin_url( $blog['blog_id'], 'users.php' ) ),
-			number_format_i18n( $user_count )
-		);
-	}
-
-	/**
-	 * Handles the plugins column output.
-	 *
-	 * @since 4.3.0
-	 *
-	 * @param array $blog Current site.
-	 */
-	public function column_plugins( $blog ) {
-		if ( has_filter( 'wpmublogsaction' ) ) {
-			/**
-			 * Fires inside the auxiliary 'Actions' column of the Sites list table.
-			 *
-			 * By default this column is hidden unless something is hooked to the action.
-			 *
-			 * @since MU (3.0.0)
-			 *
-			 * @param int $blog_id The site ID.
-			 */
-			do_action( 'wpmublogsaction', $blog['blog_id'] );
-		}
 	}
 
 	/**
