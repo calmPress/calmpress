@@ -1,4 +1,9 @@
 # BEGIN WordPress
+<IfModule php_module>
+php_value upload_max_filesize 64M
+php_value post_max_size 80M
+</IfModule>
+
 <Files wp-config.php>
 Require all denied
 </Files>

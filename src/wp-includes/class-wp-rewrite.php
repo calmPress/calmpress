@@ -1346,7 +1346,11 @@ class WP_Rewrite {
 			$home_root = '/';
 		}
 
-		$rules      = '';
+		$rules = "<IfModule php_module>\n" .
+			"php_value upload_max_filesize 64M\n" .
+			"php_value post_max_size 80M\n" .
+			"</IfModule>\n\n";
+
 		// Add user configured rules.
 		$user_rules = (string) get_option( 'htaccess_user_section' );
 		if ( ! empty( $user_rules ) ) {
