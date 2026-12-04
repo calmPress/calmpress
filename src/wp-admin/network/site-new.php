@@ -203,10 +203,15 @@ if ( ! current_user_can( 'create_sites' ) ) {
 }
 
 $is_mapped_domain = 'separate-domain' === ( $_GET['type'] ?? '' );
-$form_error       = null;
-$form_url         = 'site-new.php?action=add-site';
-$domain_value     = '';
-$title_value      = '';
+
+if ( $is_mapped_domain && '/' !== get_network()->path ) {
+	wp_die( __( 'Adding a site on a separate domain is only available when the network is installed at the root of its domain.' ), '', [ 'response' => 403 ] );
+}
+
+$form_error   = null;
+$form_url     = 'site-new.php?action=add-site';
+$domain_value = '';
+$title_value  = '';
 
 if ( $is_mapped_domain ) {
 	$form_url = add_query_arg( 'type', 'separate-domain', $form_url );
