@@ -62,6 +62,7 @@ In particular:
 - Do not declare classes or methods `final` unless a concrete design requirement justifies preventing extension.
 - In calmPress-specific PHP, use the existing `calmpress` namespaces, class-file naming scheme, and autoloading structure.
 - Use scalar parameter types and return types where they fit the surrounding API and do not break compatibility.
+- Require callers to pass every argument explicitly. Add a parameter default only with the user's approval.
 - Sanitize input, validate it on the server, escape output for its context, and enforce capabilities and nonces for privileged actions.
 - When creating or adding errors to `WP_Error`, give each distinct failure its own error code. Do not group different failures under a field name or shared category code, even when their messages are similar.
 - Use prepared database queries and existing WordPress database APIs.
