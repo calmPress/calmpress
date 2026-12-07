@@ -60,6 +60,19 @@ class WP_Test_Local_Filesystem_Access extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A local rename rejects an absolute destination outside the installation.
+	 *
+	 * @since 1.0.0
+	 */
+	public function test_rename_file_rejects_destination_outside_installation(): void {
+		$access      = new Local_Filesystem_Access();
+		$destination = dirname( untrailingslashit( ABSPATH ) ) . '/outside.txt';
+		$this->expectException( \DomainException::class );
+
+		$access->rename_file( ABSPATH . '.staged.tmp', $destination );
+	}
+
+	/**
 	 * Permission changes reject relative paths before calling the local filesystem.
 	 *
 	 * @since 1.0.0

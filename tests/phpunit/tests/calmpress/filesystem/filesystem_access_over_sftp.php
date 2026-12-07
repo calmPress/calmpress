@@ -581,12 +581,32 @@ class WP_Test_Filesystem_Access_Over_SFTP extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A source that is absent or is not a file produces a rename failure.
+	 *
+	 * @since 1.0.0
+	 */
+	public function test_rename_file_rejects_non_file_source(): void {
+		$session = $this->createMock( \phpseclib4\Net\SFTP::class );
+		$session->expects( $this->once() )->method( 'is_file' )->with( '/missing.tmp' )->willReturn( false );
+		$access = $this->getMockBuilder( Filesystem_Access_Over_SFTP::class )
+			->setConstructorArgs( [ new SFTP_Credentials_Parameters( 'localhost', 22, 'user', 'secret', ABSPATH, '', '' ) ] )
+			->onlyMethods( [ 'session' ] )->getMock();
+		$access->method( 'session' )->willReturn( $session );
+
+		$this->expectException( \calmpress\filesystem\File_Write_Exception::class );
+		$this->expectExceptionCode( \calmpress\filesystem\File_Write_Exception::RENAME_FAILED );
+
+		$access->rename_file( ABSPATH . 'missing.tmp', ABSPATH . '.htaccess' );
+	}
+
+	/**
 	 * An atomic rename failure reports the server's reason as a rename error.
 	 *
 	 * @since 1.0.0
 	 */
 	public function test_rename_file_reports_atomic_rename_failure(): void {
 		$session = $this->createMock( \phpseclib4\Net\SFTP::class );
+		$session->method( 'is_file' )->willReturn( true );
 		$session->method( 'posix_rename' )->willThrowException(
 			new \phpseclib4\Exception\FileSystemException( 'Permission denied.', \phpseclib4\Net\SFTP\StatusCode::PERMISSION_DENIED )
 		);

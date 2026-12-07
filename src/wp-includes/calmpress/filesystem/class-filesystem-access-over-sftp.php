@@ -518,12 +518,22 @@ class Filesystem_Access_Over_SFTP implements Remote_Filesystem_Access {
 	 * @param string $source      Absolute local path mapped to the source file.
 	 * @param string $destination Absolute local path mapped to the destination.
 	 *
+	 * @throws \DomainException If either path is invalid or both paths refer to the same name.
 	 * @throws \RuntimeException If the server cannot rename the file.
 	 */
 	public function rename_file( string $source, string $destination ): void {
 		$remote_source      = $this->remote_path_from_path( $source );
 		$remote_destination = $this->remote_path_from_path( $destination );
-		$session            = $this->session();
+
+		if ( $remote_source === $remote_destination ) {
+			throw new \DomainException( 'The source and destination paths must be different.' );
+		}
+
+		$session = $this->session();
+
+		if ( ! $session->is_file( $remote_source ) ) {
+			throw new File_Write_Exception( $destination, File_Write_Exception::RENAME_FAILED, __( 'The source must be an existing file.' ) );
+		}
 
 		try {
 			$session->posix_rename( $remote_source, $remote_destination );
@@ -539,7 +549,7 @@ class Filesystem_Access_Over_SFTP implements Remote_Filesystem_Access {
 		/*
 		 * Try a standard rename to publish directly when the destination is absent.
 		 *
-		 * If the rename fails, verify that both files exist before moving the destination aside.
+		 * If the rename fails, check that a file exists at the destination before moving it aside.
 		 */
 		try {
 			$session->rename( $remote_source, $remote_destination );
@@ -549,11 +559,7 @@ class Filesystem_Access_Over_SFTP implements Remote_Filesystem_Access {
 				throw $error;
 			}
 
-			if ( $remote_source === $remote_destination ) {
-				throw $error;
-			}
-
-			if ( ! $session->is_file( $remote_destination ) || ! $session->is_file( $remote_source ) ) {
+			if ( ! $session->is_file( $remote_destination ) ) {
 				throw $error;
 			}
 		}

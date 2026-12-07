@@ -30,6 +30,31 @@ class WP_Test_Filesystem_Access_Over_FTP extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An invalid destination is rejected before FTP connects.
+	 *
+	 * @since 1.0.0
+	 */
+	public function test_rename_file_validates_destination_path(): void {
+		$access = new Filesystem_Access_Over_FTP( new FTP_Credentials_Parameters( 'localhost', 21, 'user', 'password', ABSPATH ) );
+		$this->expectException( DomainException::class );
+
+		$access->rename_file( ABSPATH . '.staged.tmp', ABSPATH . '../.htaccess' );
+	}
+
+	/**
+	 * Renaming a file to the same path is rejected before FTP connects.
+	 *
+	 * @since 1.0.0
+	 */
+	public function test_rename_file_rejects_identical_paths(): void {
+		$access = new Filesystem_Access_Over_FTP( new FTP_Credentials_Parameters( 'localhost', 21, 'user', 'password', ABSPATH ) );
+		$file   = ABSPATH . '.htaccess';
+		$this->expectException( DomainException::class );
+
+		$access->rename_file( $file, $file );
+	}
+
+	/**
 	 * Validation data provider.
 	 * 
 	 * @since 1.0.0

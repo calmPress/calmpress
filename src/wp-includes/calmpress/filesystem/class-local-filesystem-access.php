@@ -19,8 +19,6 @@ class Local_Filesystem_Access implements Filesystem_Access {
 
 	use Local_Path_Validation;
 
-	use File_Rename;
-
 	/**
 	 * Change permissions on a local filesystem path.
 	 *
@@ -37,6 +35,28 @@ class Local_Filesystem_Access implements Filesystem_Access {
 		$this->throw_if_not_absolute_local_path( $path );
 
 		return @chmod( $path, $permissions );
+	}
+
+	/**
+	 * Rename a file, replacing an existing destination.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $source      Absolute local path to the source file.
+	 * @param string $destination Absolute local path to the destination file.
+	 *
+	 * @throws \DomainException If either path is invalid or outside the installation scope.
+	 * @throws \RuntimeException If renaming the file fails.
+	 */
+	public function rename_file( string $source, string $destination ): void {
+		$this->throw_if_not_absolute_local_path( $source );
+		$this->throw_if_not_absolute_local_path( $destination );
+
+		error_clear_last();
+
+		if ( ! @rename( $source, $destination ) ) {
+			throw new File_Write_Exception( $destination, File_Write_Exception::RENAME_FAILED, error_get_last()['message'] ?? '' );
+		}
 	}
 
 	/**

@@ -39,7 +39,6 @@ const MAP = [
 	'calmpress\site\Utils'                              => __DIR__ . '/site/class-utils.php',
 	'calmpress\filesystem\Path_Lock'                    => __DIR__ . '/filesystem/class-path-lock.php',
 	'calmpress\filesystem\Utils'                        => __DIR__ . '/filesystem/class-utils.php',
-	'calmpress\filesystem\File_Rename'                  => __DIR__ . '/filesystem/trait-file-rename.php',
 	'calmpress\filesystem\File_Write_Exception'        => __DIR__ . '/filesystem/class-file-write-exception.php',
 	'calmpress\filesystem\File_Modification_Access'     => __DIR__ . '/filesystem/class-file-modification-access.php',
 	'calmpress\filesystem\Marker_File_Exception'        => __DIR__ . '/filesystem/class-marker-file-exception.php',

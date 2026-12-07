@@ -19,8 +19,6 @@ class Filesystem_Access_Over_FTP implements Remote_Filesystem_Access {
 
 	use Local_Path_Validation;
 
-	use File_Rename;
-
 	use Writable_Directory_Access;
 
 	/**
@@ -425,6 +423,112 @@ class Filesystem_Access_Over_FTP implements Remote_Filesystem_Access {
 		}
 
 		return $this->change_permissions_with_socket( $remote_path, $permissions );
+	}
+
+	/**
+	 * Rename a file over FTP, replacing an existing destination.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $source      Absolute local path to the source file.
+	 * @param string $destination Absolute local path to the destination file.
+	 *
+	 * @throws \DomainException If either path is invalid or both paths refer to the same name.
+	 * @throws \RuntimeException If the rename fails.
+	 */
+	public function rename_file( string $source, string $destination ): void {
+		$this->throw_if_not_absolute_local_path( $source );
+		$this->throw_if_not_absolute_local_path( $destination );
+
+		$source_url      = $this->stream_url_from_path( $source );
+		$destination_url = $this->stream_url_from_path( $destination );
+
+		if ( $source_url === $destination_url ) {
+			throw new \DomainException( 'The source and destination paths must be different.' );
+		}
+
+		clearstatcache( true, $source_url );
+
+		if ( ! @is_file( $source_url ) ) {
+			throw new File_Write_Exception( $destination, File_Write_Exception::RENAME_FAILED, __( 'The source must be an existing file.' ) );
+		}
+
+		try {
+			$this->rename_file_on_server( $source, $destination );
+			return;
+		} catch ( File_Write_Exception $error ) {
+			clearstatcache( true, $destination_url );
+
+			if ( ! @is_file( $destination_url ) ) {
+				throw $error;
+			}
+		}
+
+		// Move the original aside when the server refuses to replace it directly.
+		$backup = rtrim( dirname( $destination ), '/\\' ) . '/.calmpress-replace-' . wp_generate_uuid4() . '.tmp';
+		$this->rename_file_on_server( $destination, $backup );
+
+		try {
+			$this->rename_file_on_server( $source, $destination );
+		} catch ( \RuntimeException $error ) {
+			// Publishing the replacement failed, so try to restore the original file.
+			try {
+				$this->rename_file_on_server( $backup, $destination );
+			} catch ( \RuntimeException ) {
+				$details = sprintf(
+					/* translators: %s: Backup file name. */
+					__( 'The original file could not be restored. It was moved to %s in the same directory.' ),
+					basename( $backup )
+				);
+
+				throw new File_Write_Exception( $destination, File_Write_Exception::RENAME_FAILED, $details );
+			}
+
+			throw $error;
+		}
+
+		// Remove the backup once the replacement is in place.
+		@unlink( $this->stream_url_from_path( $backup ), $this->stream_context() );
+	}
+
+	/**
+	 * Request a single rename from the FTP server.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $source      Absolute local path to the source file.
+	 * @param string $destination Absolute local path to the destination file.
+	 *
+	 * @throws \RuntimeException If the rename fails.
+	 */
+	private function rename_file_on_server( string $source, string $destination ): void {
+		if ( ! function_exists( 'ftp_rename' ) || ! function_exists( 'ftp_connect' ) ) {
+			$source_url      = $this->stream_url_from_path( $source );
+			$destination_url = $this->stream_url_from_path( $destination );
+			$context         = $this->stream_context();
+
+			error_clear_last();
+
+			if ( ! @rename( $source_url, $destination_url, $context ) ) {
+				throw new File_Write_Exception( $destination, File_Write_Exception::RENAME_FAILED, error_get_last()['message'] ?? '' );
+			}
+
+			return;
+		}
+
+		$remote_source      = $this->remote_path_from_path( $source );
+		$remote_destination = $this->remote_path_from_path( $destination );
+		$connection         = $this->authenticated_extension_connection();
+
+		try {
+			error_clear_last();
+
+			if ( ! @ftp_rename( $connection, $remote_source, $remote_destination ) ) {
+				throw new File_Write_Exception( $destination, File_Write_Exception::RENAME_FAILED, error_get_last()['message'] ?? '' );
+			}
+		} finally {
+			@ftp_close( $connection );
+		}
 	}
 
 	/**
