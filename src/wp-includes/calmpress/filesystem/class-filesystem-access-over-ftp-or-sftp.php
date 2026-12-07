@@ -60,6 +60,20 @@ class Filesystem_Access_Over_FTP_Or_SFTP implements Remote_Filesystem_Access {
 	}
 
 	/**
+	 * Rename a file through the selected protocol.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $source      Absolute local path mapped to the source file.
+	 * @param string $destination Absolute local path mapped to the destination.
+	 *
+	 * @throws \RuntimeException If renaming the file fails.
+	 */
+	public function rename_file( string $source, string $destination ): void {
+		$this->credentials->rename_file( $source, $destination );
+	}
+
+	/**
 	 * Converts a path to a URL for the selected protocol.
 	 *
 	 * @since 1.0.0

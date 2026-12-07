@@ -15,8 +15,7 @@ namespace calmpress\filesystem;
  *
  * This includes application files, runtime directories, and configured filesystem locations.
  *
- * Each implementation receives absolute local paths and provides access to the corresponding
- * files or directories through local filesystem operations or a remote protocol.
+ * File and directory arguments are absolute local paths.
  *
  * Configured locations can be outside ABSPATH, such as wp-config.php in its parent directory.
  *
@@ -29,7 +28,7 @@ interface Filesystem_Access {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param string $path Absolute local path mapped by this implementation.
+	 * @param string $path Absolute local path to the file or directory.
 	 * @param int    $permissions Unix permission bits.
 	 *
 	 * @return bool Whether the permission change succeeded.
@@ -38,6 +37,19 @@ interface Filesystem_Access {
 	 * @throws Filesystem_Access_Exception If filesystem access fails.
 	 */
 	public function change_permissions( string $path, int $permissions ): bool;
+
+	/**
+	 * Rename a file, replacing an existing destination.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $source      Absolute local path to the source file.
+	 * @param string $destination Absolute local path to the destination file.
+	 *
+	 * @throws \DomainException If either path is invalid or outside the installation scope.
+	 * @throws \RuntimeException If renaming the file fails.
+	 */
+	public function rename_file( string $source, string $destination ): void;
 
 	/**
 	 * Generate a stream URL for a file or directory in the installation.

@@ -19,6 +19,8 @@ class Filesystem_Access_Over_FTP implements Remote_Filesystem_Access {
 
 	use Local_Path_Validation;
 
+	use File_Rename;
+
 	use Writable_Directory_Access;
 
 	/**

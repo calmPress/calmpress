@@ -581,6 +581,128 @@ class WP_Test_Filesystem_Access_Over_SFTP extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An atomic rename failure reports the server's reason as a rename error.
+	 *
+	 * @since 1.0.0
+	 */
+	public function test_rename_file_reports_atomic_rename_failure(): void {
+		$session = $this->createMock( \phpseclib4\Net\SFTP::class );
+		$session->method( 'posix_rename' )->willThrowException(
+			new \phpseclib4\Exception\FileSystemException( 'Permission denied.', \phpseclib4\Net\SFTP\StatusCode::PERMISSION_DENIED )
+		);
+		$access = $this->getMockBuilder( Filesystem_Access_Over_SFTP::class )
+			->setConstructorArgs( [ new SFTP_Credentials_Parameters( 'localhost', 22, 'user', 'secret', ABSPATH, '', '' ) ] )
+			->onlyMethods( [ 'session' ] )->getMock();
+		$access->method( 'session' )->willReturn( $session );
+
+		$this->expectException( \calmpress\filesystem\File_Write_Exception::class );
+		$this->expectExceptionCode( \calmpress\filesystem\File_Write_Exception::RENAME_FAILED );
+		$this->expectExceptionMessage( 'Permission denied.' );
+
+		$access->rename_file( ABSPATH . '.staged.tmp', ABSPATH . '.htaccess' );
+	}
+
+	/**
+	 * Ordinary SFTP renames keep the original available for recovery until the replacement is published.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @dataProvider rename_replacement_results
+	 *
+	 * @param bool $publish_succeeds Whether renaming the staged file succeeds.
+	 * @param bool $restore_succeeds Whether restoring the original succeeds if publishing fails.
+	 */
+	public function test_rename_file_recovers_when_atomic_replacement_is_unavailable( bool $publish_succeeds, bool $restore_succeeds ): void {
+		$session = $this->createMock( \phpseclib4\Net\SFTP::class );
+		$session->method( 'posix_rename' )->willThrowException( new \phpseclib4\Exception\ServiceUnavailableException() );
+		$session->method( 'is_file' )->willReturn( true );
+		$session->method( 'isConnected' )->willReturn( true );
+
+		$renames = [];
+		$failure = new \phpseclib4\Exception\FileSystemException( 'Could not publish replacement.' );
+		$session->method( 'rename' )->willReturnCallback(
+			static function ( string $source, string $destination ) use ( &$renames, $publish_succeeds, $restore_succeeds, $failure ): void {
+				$renames[] = [ $source, $destination ];
+
+				switch ( count( $renames ) ) {
+					case 1:
+						throw new \phpseclib4\Exception\FileSystemException( 'Destination exists.', \phpseclib4\Net\SFTP\StatusCode::FAILURE );
+					case 3:
+						if ( ! $publish_succeeds ) {
+							throw $failure;
+						}
+						break;
+					case 4:
+						if ( ! $restore_succeeds ) {
+							throw new \phpseclib4\Exception\FileSystemException( 'Could not restore original.' );
+						}
+						break;
+				}
+			}
+		);
+
+		$session->expects( $this->exactly( (int) $publish_succeeds ) )->method( 'delete' )->with(
+			$this->callback( static function ( string $backup ) use ( &$renames ): bool {
+				return $renames[1][1] === $backup;
+			} ),
+			false
+		);
+
+		$access = $this->getMockBuilder( Filesystem_Access_Over_SFTP::class )
+			->setConstructorArgs( [ new SFTP_Credentials_Parameters( 'localhost', 22, 'user', 'secret', ABSPATH, '', '' ) ] )
+			->onlyMethods( [ 'session' ] )->getMock();
+		$access->method( 'session' )->willReturn( $session );
+
+		$error = null;
+
+		try {
+			$access->rename_file( ABSPATH . '.staged.tmp', ABSPATH . '.htaccess' );
+		} catch ( RuntimeException $exception ) {
+			$error = $exception;
+		}
+
+		$backup   = $renames[1][1] ?? '';
+		$expected = [
+			[ '/.staged.tmp', '/.htaccess' ],
+			[ '/.htaccess', $backup ],
+			[ '/.staged.tmp', '/.htaccess' ],
+		];
+
+		$this->assertStringStartsWith( '/.calmpress-replace-', $backup );
+
+		if ( ! $publish_succeeds ) {
+			$expected[] = [ $backup, '/.htaccess' ];
+		}
+
+		$this->assertSame( $expected, $renames );
+
+		if ( $publish_succeeds ) {
+			$this->assertNull( $error );
+		} elseif ( $restore_succeeds ) {
+			$this->assertSame( $failure, $error );
+		} else {
+			$this->assertInstanceOf( \calmpress\filesystem\File_Write_Exception::class, $error );
+			$this->assertSame( 'file_replace_failed', $error->to_wp_error()->get_error_code() );
+			$this->assertStringContainsString( basename( $backup ), $error->getMessage() );
+		}
+	}
+
+	/**
+	 * Supply the successful replacement and recovery cases.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return bool[][] Whether publishing and restoring succeed.
+	 */
+	public static function rename_replacement_results(): array {
+		return [
+			'publish succeeds'  => [ true, true ],
+			'original restored' => [ false, true ],
+			'backup kept'       => [ false, false ],
+		];
+	}
+
+	/**
 	 * Installation validation checks the mapped directory through the SFTP session.
 	 *
 	 * @since 1.0.0

@@ -850,18 +850,25 @@ switch ( $step ) {
 				if ( ! $file_errors->has_errors() ) {
 					$file_errors = create_directory_protected_from_web_server_writes( $filesystem_access, WP_LANG_DIR );
 				}
-
-				if ( ! $file_errors->has_errors() ) {
-					$file_errors = write_installation_file( $filesystem_access, ABSPATH . '.htaccess', $htaccess );
-				}
-
-				if ( ! $file_errors->has_errors() ) {
-
-					// Publish wp-config.php last: its presence advances the next request to site installation.
-					$file_errors = write_installation_file( $filesystem_access, ABSPATH . 'wp-config.php', $config );
-				}
 			} catch ( \calmpress\filesystem\Filesystem_Access_Exception $error ) {
 				$file_errors = $error->to_wp_error();
+			}
+
+			if ( ! $file_errors->has_errors() ) {
+				$file = ABSPATH . '.htaccess';
+
+				try {
+					\calmpress\filesystem\Utils::write_file( $filesystem_access, $file, $htaccess, 0644 );
+
+					// Publish wp-config.php last because its presence advances the installer.
+					$file = ABSPATH . 'wp-config.php';
+					\calmpress\filesystem\Utils::write_file( $filesystem_access, $file, $config, 0644 );
+				} catch ( \calmpress\filesystem\Filesystem_Access_Exception $error ) {
+					$file_errors = $error->to_wp_error();
+				} catch ( \RuntimeException $error ) {
+					$failure     = new \calmpress\filesystem\File_Write_Exception( $file, \calmpress\filesystem\File_Write_Exception::WRITE_FAILED, $error->getMessage() );
+					$file_errors = $failure->to_wp_error();
+				}
 			}
 
 			if ( $file_errors->has_errors() ) {

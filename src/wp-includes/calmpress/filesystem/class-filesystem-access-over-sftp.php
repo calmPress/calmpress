@@ -12,7 +12,10 @@ namespace calmpress\filesystem;
 
 use phpseclib4\Crypt\Common\PrivateKey;
 use phpseclib4\Crypt\PublicKeyLoader;
+use phpseclib4\Exception\FileSystemException;
+use phpseclib4\Exception\ServiceUnavailableException;
 use phpseclib4\Net\SFTP;
+use phpseclib4\Net\SFTP\StatusCode;
 use phpseclib4\Net\SFTP\Stream;
 
 /**
@@ -501,14 +504,109 @@ class Filesystem_Access_Over_SFTP implements Remote_Filesystem_Access {
 	 * @throws \RuntimeException If establishing SFTP access or changing permissions fails.
 	 */
 	public function change_permissions( string $path, int $permissions ): bool {
-		$url = $this->stream_url_from_path( $path );
-
-		// Keep the path literal, including characters such as # that URL parsing treats as delimiters.
-		$remote_path = substr( $url, strpos( $url, '/', strpos( $url, '://' ) + 3 ) );
-
+		$remote_path = $this->remote_path_from_path( $path );
 		$this->session()->chmod( $remote_path, $permissions );
 
 		return true;
+	}
+
+	/**
+	 * Rename a file on the server, replacing an existing file at the destination.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $source      Absolute local path mapped to the source file.
+	 * @param string $destination Absolute local path mapped to the destination.
+	 *
+	 * @throws \RuntimeException If the server cannot rename the file.
+	 */
+	public function rename_file( string $source, string $destination ): void {
+		$remote_source      = $this->remote_path_from_path( $source );
+		$remote_destination = $this->remote_path_from_path( $destination );
+		$session            = $this->session();
+
+		try {
+			$session->posix_rename( $remote_source, $remote_destination );
+			return;
+		} catch ( ServiceUnavailableException ) {
+			// The server has no atomic rename extension.
+		} catch ( FileSystemException $error ) {
+			if ( StatusCode::OP_UNSUPPORTED !== $error->getCode() ) {
+				throw new File_Write_Exception( $destination, File_Write_Exception::RENAME_FAILED, $error->getMessage() );
+			}
+		}
+
+		/*
+		 * Try a standard rename to publish directly when the destination is absent.
+		 *
+		 * If the rename fails, verify that both files exist before moving the destination aside.
+		 */
+		try {
+			$session->rename( $remote_source, $remote_destination );
+			return;
+		} catch ( FileSystemException $error ) {
+			if ( ! in_array( $error->getCode(), [ StatusCode::FAILURE, StatusCode::FILE_ALREADY_EXISTS ], true ) ) {
+				throw $error;
+			}
+
+			if ( $remote_source === $remote_destination ) {
+				throw $error;
+			}
+
+			if ( ! $session->is_file( $remote_destination ) || ! $session->is_file( $remote_source ) ) {
+				throw $error;
+			}
+		}
+
+		// Keep the original beside the destination until the replacement is in place.
+		$backup = rtrim( dirname( $remote_destination ), '/' ) . '/.calmpress-replace-' . wp_generate_uuid4() . '.tmp';
+		$session->rename( $remote_destination, $backup );
+
+		try {
+			$session->rename( $remote_source, $remote_destination );
+		} catch ( \RuntimeException $error ) {
+			// Publishing the replacement failed, so try to restore the original file.
+			try {
+				if ( ! $session->isConnected() ) {
+					$session = $this->session();
+				}
+
+				$session->rename( $backup, $remote_destination );
+			} catch ( \RuntimeException ) {
+				$details = sprintf(
+					/* translators: %s: Backup file name. */
+					__( 'The original file could not be restored. It was moved to %s in the same directory.' ),
+					basename( $backup )
+				);
+
+				throw new File_Write_Exception( $destination, File_Write_Exception::RENAME_FAILED, $details );
+			}
+
+			throw $error;
+		}
+
+		// Remove the backup once the replacement is in place.
+		try {
+			$session->delete( $backup, false );
+		} catch ( \RuntimeException ) {
+			// Leave the backup in place if cleanup fails after the replacement.
+		}
+	}
+
+	/**
+	 * Map an absolute installation path to the literal SFTP path.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $path Absolute local path.
+	 *
+	 * @return string Path on the SFTP server.
+	 */
+	private function remote_path_from_path( string $path ): string {
+		$url = $this->stream_url_from_path( $path );
+
+		// Keep the path literal, including characters such as # that URL parsing treats as delimiters.
+		return substr( $url, strpos( $url, '/', strpos( $url, '://' ) + 3 ) );
 	}
 
 	/**

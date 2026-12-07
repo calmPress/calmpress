@@ -19,6 +19,8 @@ class Local_Filesystem_Access implements Filesystem_Access {
 
 	use Local_Path_Validation;
 
+	use File_Rename;
+
 	/**
 	 * Change permissions on a local filesystem path.
 	 *
