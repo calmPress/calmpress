@@ -33,7 +33,7 @@ class WP_Test_Filesystem_Utils extends PHPUnit\Framework\TestCase {
 	 */
 	protected function setUp(): void {
 		parent::setUp();
-		$this->root = sys_get_temp_dir() . '/calmpress-write-file-' . wp_generate_uuid4();
+		$this->root = WP_CONTENT_DIR . '/calmpress-write-file-' . wp_generate_uuid4();
 		mkdir( $this->root, 0700 );
 	}
 
@@ -159,9 +159,8 @@ class WP_Test_Filesystem_Utils extends PHPUnit\Framework\TestCase {
 	 */
 	private function local_access( bool $allow_permissions ): Filesystem_Access {
 		$access = $this->getMockBuilder( Local_Filesystem_Access::class )
-			->onlyMethods( [ 'stream_url_from_path', 'change_permissions' ] )
+			->onlyMethods( [ 'change_permissions' ] )
 			->getMock();
-		$access->method( 'stream_url_from_path' )->willReturnArgument( 0 );
 		$access->method( 'change_permissions' )->willReturnCallback(
 			static function ( string $path, int $permissions ) use ( $allow_permissions ): bool {
 				return $allow_permissions && chmod( $path, $permissions );
