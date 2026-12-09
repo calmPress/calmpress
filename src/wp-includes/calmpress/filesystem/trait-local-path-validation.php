@@ -23,7 +23,7 @@ trait Local_Path_Validation {
 	 * The installation directory and explicitly configured content, plugin, language,
 	 * and upload directories are allowed, including paths to files not yet created.
 	 *
-	 * wp-config.php may also be accessed in the directory immediately above ABSPATH.
+	 * wp-config.php, its staging files, and write probes are allowed immediately above ABSPATH.
 	 *
 	 * @since 1.0.0
 	 *
@@ -68,8 +68,17 @@ trait Local_Path_Validation {
 
 		}
 
-		// Only the parent configuration file is allowed, rather than the surrounding directory.
-		if ( $path === dirname( $root ) . '/wp-config.php' ) {
+		$parent = dirname( $root );
+
+		if ( $path === rtrim( $parent, '/' ) . '/wp-config.php' ) {
+			return;
+		}
+
+		// Allow only write probes and configuration replacement files in the parent directory.
+		$uuid                  = '[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}';
+		$parent_temporary_file = "/\A\.calmpress-(?:access-$uuid|wp-config-(?:write|replace)-$uuid\.tmp)\z/";
+
+		if ( dirname( $path ) === $parent && preg_match( $parent_temporary_file, basename( $path ) ) ) {
 			return;
 		}
 

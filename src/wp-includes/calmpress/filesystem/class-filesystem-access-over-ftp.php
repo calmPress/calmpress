@@ -465,7 +465,7 @@ class Filesystem_Access_Over_FTP implements Remote_Filesystem_Access {
 		}
 
 		// Move the original aside when the server refuses to replace it directly.
-		$backup = rtrim( dirname( $destination ), '/\\' ) . '/.calmpress-replace-' . wp_generate_uuid4() . '.tmp';
+		$backup = Utils::temporary_sibling( $destination, true );
 		$this->rename_file_on_server( $destination, $backup );
 
 		try {

@@ -60,6 +60,33 @@ class WP_Test_Local_Filesystem_Access extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Allow the files needed to stage and replace a parent-directory wp-config.php.
+	 *
+	 * @since 1.0.0
+	 */
+	public function test_stream_url_from_path_accepts_parent_configuration_staging_files(): void {
+		$access = new Local_Filesystem_Access();
+		$config = trailingslashit( dirname( ABSPATH ) ) . 'wp-config.php';
+
+		foreach ( [ false, true ] as $backup ) {
+			$temporary = \calmpress\filesystem\Utils::temporary_sibling( $config, $backup );
+			$this->assertSame( $temporary, $access->stream_url_from_path( $temporary ) );
+		}
+	}
+
+	/**
+	 * Allow the temporary write probe next to a parent-directory wp-config.php.
+	 *
+	 * @since 1.0.0
+	 */
+	public function test_stream_url_from_path_accepts_parent_directory_write_probe(): void {
+		$access = new Local_Filesystem_Access();
+		$probe  = trailingslashit( dirname( ABSPATH ) ) . '.calmpress-access-' . wp_generate_uuid4();
+
+		$this->assertSame( $probe, $access->stream_url_from_path( $probe ) );
+	}
+
+	/**
 	 * A local rename rejects an absolute destination outside the installation.
 	 *
 	 * @since 1.0.0

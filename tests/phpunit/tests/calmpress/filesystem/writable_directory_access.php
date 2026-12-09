@@ -101,7 +101,8 @@ class WP_Test_Writable_Directory_Access extends WP_UnitTestCase {
 
 		try {
 			$credentials = new \calmpress\filesystem\Local_Filesystem_Access();
-			$result = self::validate_directory_write_access( $credentials, $root );
+			$probe       = $root . '/.calmpress-access-' . wp_generate_uuid4();
+			$result      = self::validate_directory_write_access( $credentials, $root, $probe, $probe );
 
 			$this->assertTrue( $result );
 			$this->assertSame( [ '.', '..' ], scandir( $root ) );
@@ -122,9 +123,9 @@ class WP_Test_Writable_Directory_Access extends WP_UnitTestCase {
 	 */
 	public function test_validate_directory_write_access_reports_directory_access_failure(): void {
 		$transport = $this->createMock( \calmpress\filesystem\Remote_Filesystem_Access::class );
-		$transport->method( 'stream_url_from_path' )->willReturn( sys_get_temp_dir() . '/missing-' . wp_generate_uuid4() . '/probe' );
+		$probe = sys_get_temp_dir() . '/missing-' . wp_generate_uuid4() . '/probe';
 		$transport->method( 'stream_context' )->willReturn( stream_context_create() );
-		$result = self::validate_directory_write_access( $transport, ABSPATH );
+		$result = self::validate_directory_write_access( $transport, ABSPATH, $probe, $probe );
 
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( 'connection_directory_not_writable', $result->get_error_code() );
@@ -145,10 +146,10 @@ class WP_Test_Writable_Directory_Access extends WP_UnitTestCase {
 
 		try {
 			$credentials = $this->createMock( \calmpress\filesystem\Filesystem_Access::class );
-			$credentials->method( 'stream_url_from_path' )->willReturn( $protocol . '://directory/probe' );
 			$credentials->method( 'stream_context' )->willReturn( stream_context_create() );
 			$directory = '/installation/target';
-			$result = self::validate_directory_write_access( $credentials, $directory );
+			$probe     = $directory . '/.calmpress-access-' . wp_generate_uuid4();
+			$result    = self::validate_directory_write_access( $credentials, $directory, $probe, $protocol . '://directory/probe' );
 
 			$this->assertTrue( Test_Create_Without_Delete_Stream::$opened );
 			$this->assertTrue( Test_Create_Without_Delete_Stream::$deletion_attempted );
@@ -174,9 +175,9 @@ class WP_Test_Writable_Directory_Access extends WP_UnitTestCase {
 	public function test_validate_directory_write_access_reports_authentication_failure(): void {
 		$failure = new \calmpress\filesystem\FTP_Connection_Exception( 'Authentication failed.', \calmpress\filesystem\FTP_Connection_Exception::AUTHENTICATION_FAILED );
 		$transport = $this->createMock( \calmpress\filesystem\Remote_Filesystem_Access::class );
-		$transport->method( 'stream_url_from_path' )->willReturn( ABSPATH . '/probe' );
+		$probe = ABSPATH . 'probe';
 		$transport->method( 'stream_context' )->willThrowException( $failure );
-		$result = self::validate_directory_write_access( $transport, ABSPATH );
+		$result = self::validate_directory_write_access( $transport, ABSPATH, $probe, $probe );
 
 		$this->assertEquals( $failure->to_wp_error(), $result );
 	}
@@ -190,9 +191,9 @@ class WP_Test_Writable_Directory_Access extends WP_UnitTestCase {
 	public function test_validate_directory_write_access_reports_runtime_failure(): void {
 		$failure = new \RuntimeException( 'Unexpected transport failure.' );
 		$transport = $this->createMock( \calmpress\filesystem\Remote_Filesystem_Access::class );
-		$transport->method( 'stream_url_from_path' )->willReturn( ABSPATH . '/probe' );
+		$probe = ABSPATH . 'probe';
 		$transport->method( 'stream_context' )->willThrowException( $failure );
-		$result = self::validate_directory_write_access( $transport, ABSPATH );
+		$result = self::validate_directory_write_access( $transport, ABSPATH, $probe, $probe );
 
 		$this->assertInstanceOf( WP_Error::class, $result );
 		$this->assertSame( 'connection_failed', $result->get_error_code() );

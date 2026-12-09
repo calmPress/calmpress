@@ -67,7 +67,37 @@ class WP_Test_Filesystem_Utils extends PHPUnit\Framework\TestCase {
 			$this->assertSame( 0640, fileperms( $file ) & 0777 );
 		}
 
-		$this->assertSame( [], glob( $this->root . '/.calmpress-write-*' ) );
+		$this->assertSame( [], glob( $this->root . '/.calmpress-*.tmp' ) );
+	}
+
+	/**
+	 * Apply private permissions to the staged configuration before writing its contents.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_write_file_protects_staged_wp_config_before_writing(): void {
+		$file   = $this->root . '/wp-config.php';
+		$access = $this->getMockBuilder( Local_Filesystem_Access::class )
+			->onlyMethods( [ 'change_permissions' ] )
+			->getMock();
+
+		$access->expects( $this->exactly( 2 ) )
+			->method( 'change_permissions' )
+			->willReturnCallback(
+				function ( string $path, int $permissions ): bool {
+					if ( 0600 === $permissions ) {
+						$this->assertSame( '', file_get_contents( $path ) );
+					} else {
+						$this->assertSame( 0640, $permissions );
+						$this->assertSame( 'configuration', file_get_contents( $path ) );
+					}
+
+					return chmod( $path, $permissions );
+				}
+			);
+
+		Utils::write_file( $access, $file, 'configuration', 0640 );
+		$this->assertSame( 'configuration', file_get_contents( $file ) );
 	}
 
 	/**
@@ -104,7 +134,7 @@ class WP_Test_Filesystem_Utils extends PHPUnit\Framework\TestCase {
 			Utils::write_file( $access, $file, 'updated', 0640 );
 		} finally {
 			$this->assertSame( 'original', file_get_contents( $file ) );
-			$this->assertSame( [], glob( $this->root . '/.calmpress-write-*' ) );
+			$this->assertSame( [], glob( $this->root . '/.calmpress-*.tmp' ) );
 		}
 	}
 
@@ -142,7 +172,7 @@ class WP_Test_Filesystem_Utils extends PHPUnit\Framework\TestCase {
 			Utils::write_file( $access, $file, 'updated', 0640 );
 		} catch ( RuntimeException $error ) {
 			$this->assertSame( $failure, $error );
-			$this->assertSame( [], glob( $this->root . '/.calmpress-write-*' ) );
+			$this->assertSame( [], glob( $this->root . '/.calmpress-*.tmp' ) );
 
 			throw $error;
 		}

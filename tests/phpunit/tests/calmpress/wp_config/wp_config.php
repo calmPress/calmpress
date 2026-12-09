@@ -37,7 +37,13 @@ class WP_Test_Wp_Config extends WP_UnitTestCase {
 	 */
 	public function line_provider() {
         $tests = [
-          ['', true],           // Empty line.
+          ['', true],
+		  ["define('LIMIT', 0);", true],
+		  ["define('SETTING2', true);", true],
+		  ["define('LIMIT', 08);", false],
+		  ["define('PATH', 'directory(name)');", true],
+		  ['// BEGIN User', false],
+		  ['// END User', false],           // Empty line.
 		  ['    ', true],       // Line with only spaces.
 		  ['// some text   ', true],  // comment line.
 		  ['  // comment', true],     // comment line leading spaces.
@@ -68,41 +74,23 @@ class WP_Test_Wp_Config extends WP_UnitTestCase {
 		return $tests;
     }
 
-    /**
-	 * Test the sanitize_user_setting method.
-	 * 
-	 * Test focuses on esuring that multi lines are properly parsed and passed to
-	 * valid_user_setting_line for actual validation.
+	/**
+	 * Verify that settings with valid lines and mixed line endings are accepted.
 	 *
 	 * @since 1.0.0
-	 * 
-	 * @dataProvider multi_line_provider
 	 */
-	function test_sanitize_user_setting( string $setting, string $expected ) {
-		$this->assertSame( $expected, \calmpress\wp_config\wp_config::sanitize_user_setting( $setting ) );
+	public function test_user_settings_are_valid_accepts_valid_lines(): void {
+		$this->assertTrue( \calmpress\wp_config\wp_config::user_settings_are_valid( "// Comment\r\n\rdefine( 'SETTING', true );\n" ) );
 	}
 
 	/**
-	 * Test data provider for multi line validation.
+	 * Verify that an invalid line causes the entire submission to be rejected.
 	 *
 	 * @since 1.0.0
 	 */
-	public function multi_line_provider() {
-        $tests = [
-          ["", ""],           // empty setting.
-		  ["// comment", "// comment"],  // just one valid line.
-		  ["comment", ""],  // one invalid line.
-		  ["\n", "\n"],       // empty two lines.
-		  ["//\n", "//\n"],   // empty second line.
-		  ["def\ndefine('a',true);", "define('a',true);"],   // Invalid first line.
-		  ["//\n\ndefine('a',true);", "//\n\ndefine('a',true);"],   // two content line with one empty between.
-		  ["//\nwhat\ndefine('a',true);", "//\ndefine('a',true);"],   // two content line with invalid between.
-		  ["//\nwhat\ndefine('a',true);", "//\ndefine('a',true);"],   // two content line with invalid between.
-		  ["who\ndefine('a',true);\nwhere", "define('a',true);"],   // several invalid lines.
-		];
-
-		return $tests;
-    }
+	public function test_user_settings_are_valid_rejects_an_invalid_line(): void {
+		$this->assertFalse( \calmpress\wp_config\wp_config::user_settings_are_valid( "// Comment\ndefine( 'FIRST', true );\rInvalid line\r\ndefine( 'LAST', false );" ) );
+	}
 
 	/**
 	 * Test user_section_in_file.
@@ -226,9 +214,12 @@ class WP_Test_Wp_Config extends WP_UnitTestCase {
 			$config->save_user_section_to_file( '//test', $creds );
 			$this->assertSame( "test\n// BEGIN User\n//test\n// END User\nsomething else", file_get_contents( $filename ) );
 
-			// Test with partially invalid content.
-			$config->save_user_section_to_file( "def\n//test 2", $creds );
-			$this->assertSame( "test\n// BEGIN User\n//test 2\n// END User\nsomething else", file_get_contents( $filename ) );
+			try {
+				$config->save_user_section_to_file( "def\n//test 2", $creds );
+				$this->fail( 'Invalid settings should raise a logic exception.' );
+			} catch ( \LogicException ) {
+				$this->assertSame( "test\n// BEGIN User\n//test\n// END User\nsomething else", file_get_contents( $filename ) );
+			}
 		} finally {
 			unlink( $filename );
 
@@ -236,6 +227,27 @@ class WP_Test_Wp_Config extends WP_UnitTestCase {
 				rmdir( WP_CONTENT_DIR );
 			}
 
+		}
+	}
+
+	/**
+	 * Report invalid markers when the User section cannot be compared.
+	 *
+	 * @since 1.0.0
+	 */
+	public function test_user_section_matches_throws_for_unclosed_marker(): void {
+		$filename = wp_tempnam();
+
+		try {
+			file_put_contents( $filename, "<?php\n// BEGIN User\n// Existing setting\n" );
+			$config = new \calmpress\wp_config\wp_config( $filename );
+
+			$this->expectException( \calmpress\filesystem\Marker_File_Exception::class );
+			$this->expectExceptionCode( \calmpress\filesystem\Marker_File_Exception::READ_FAILED );
+
+			$config->user_section_matches( '// Existing setting' );
+		} finally {
+			unlink( $filename );
 		}
 	}
 
@@ -261,5 +273,42 @@ class WP_Test_Wp_Config extends WP_UnitTestCase {
 		file_put_contents( $filename, "test\n// BEGIN User\n// END User\nsomething else");
 		$content = $config->expected_file_content( "// comment\ndefine('a',5);" );
 		$this->assertSame( "test\n// BEGIN User\n// comment\ndefine('a',5);\n// END User\nsomething else", $content );
+	}
+
+	/**
+	 * Preserve the file when the User section has no closing marker.
+	 *
+	 * @since 1.0.0
+	 */
+	public function test_save_user_section_to_file_preserves_file_with_unclosed_marker(): void {
+		$filename = tempnam( WP_CONTENT_DIR, 'wp-config-test-' );
+		$contents = "<?php\n// BEGIN User\n// Existing setting\n/* Keep the rest of the configuration. */";
+
+		try {
+			file_put_contents( $filename, $contents );
+			$config = new \calmpress\wp_config\wp_config( $filename );
+
+			try {
+				$config->save_user_section_to_file( '// Replacement', new \calmpress\filesystem\Local_Filesystem_Access() );
+				$this->fail( 'An unclosed marker should raise a file exception.' );
+			} catch ( \calmpress\filesystem\Marker_File_Exception $error ) {
+				$this->assertSame( \calmpress\filesystem\Marker_File_Exception::READ_FAILED, $error->getCode() );
+				$this->assertSame( $contents, file_get_contents( $filename ) );
+			}
+		} finally {
+			unlink( $filename );
+		}
+	}
+
+	/**
+	 * Reject an invalid user setting before the Settings API persists the option.
+	 *
+	 * @since 1.0.0
+	 */
+	public function test_wp_config_settings_filter_rejects_invalid_php(): void {
+		require_once ABSPATH . 'wp-admin/includes/admin-settings-validators.php';
+
+		$errors = apply_filters( 'check_input_errors_wp-config', new WP_Error(), [ 'wp_config_user_section' => "define('LIMIT', 08);" ] );
+		$this->assertSame( 'wp_config_invalid_settings', $errors->get_error_code() );
 	}
 }

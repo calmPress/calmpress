@@ -41,15 +41,16 @@ trait Writable_Directory_Access {
 			}
 
 			$filesystem_access = new static( $parameters );
+			$probe             = rtrim( $directory, '/\\' ) . '/.calmpress-access-' . wp_generate_uuid4();
 
 			try {
-				$filesystem_access->stream_url_from_path( $directory );
+				$url = $filesystem_access->stream_url_from_path( $probe );
 			} catch ( \DomainException $error ) {
 				return new \WP_Error( 'connection_path_invalid', sprintf( __( 'Failed to access directory: %s' ), $directory ), [ 'directory' => $directory ] );
 			}
 
 			$filesystem_access->throw_if_remote_root_directory_is_unreachable();
-			$result = self::validate_directory_write_access( $filesystem_access, $directory );
+			$result = self::validate_directory_write_access( $filesystem_access, $directory, $probe, $url );
 
 			if ( is_wp_error( $result ) ) {
 				return $result;
@@ -69,15 +70,14 @@ trait Writable_Directory_Access {
 	 * @since 1.0.0
 	 *
 	 * @param Filesystem_Access $filesystem_access Filesystem access used to check the directory.
-	 * @param string $directory Absolute directory path to check.
+	 * @param string            $directory Absolute directory path to check.
+	 * @param string            $probe Absolute local path of the temporary file.
+	 * @param string            $url Stream URL of the temporary file.
 	 *
 	 * @return true|\WP_Error True when the directory is writable, or a connection or write-access error.
 	 */
-	private static function validate_directory_write_access( Filesystem_Access $filesystem_access, string $directory ): true|\WP_Error {
-		$probe = rtrim( $directory, '/\\' ) . '/.calmpress-access-' . wp_generate_uuid4();
-
+	private static function validate_directory_write_access( Filesystem_Access $filesystem_access, string $directory, string $probe, #[\SensitiveParameter] string $url ): true|\WP_Error {
 		try {
-			$url = $filesystem_access->stream_url_from_path( $probe );
 			$context = $filesystem_access->stream_context();
 		} catch ( \DomainException $error ) {
 			return new \WP_Error( 'connection_path_invalid', sprintf( __( 'Failed to access directory: %s' ), $directory ), [ 'directory' => $directory ] );

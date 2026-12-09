@@ -1,6 +1,6 @@
 <?php
 /**
- * Implementation of helper class to manipulate the content of the content of wp-config.php.
+ * The wp-config.php file and its custom settings.
  *
  * @package calmPress
  * @since 1.0.0
@@ -10,8 +10,14 @@ declare(strict_types=1);
 
 namespace calmpress\wp_config;
 
+use calmpress\filesystem\Filesystem_Access;
+use calmpress\filesystem\Marker_File_Exception;
+use calmpress\filesystem\Path_Lock;
+use calmpress\filesystem\Utils;
+use PhpToken;
+
 /**
- * Helper class to manipulate the content of the content of wp-config.php.
+ * A wp-config.php file with a marked User section.
  *
  * @since 1.0.0
  */
@@ -69,116 +75,102 @@ class wp_config {
 	}
 
 	/**
-	 * Checks if a string is in a format appropriate to be used in the user section
-	 * of wp-config.php.
-	 *
-	 * Line can be
-	 *  - Empty
-	 *  - Begining with '//' (php line comment token)
-	 *  - Format of 'define("...",...); // comment'
-	 *    double quotes and single quotes can be used as delimiters for the first value, both
-	 *    values should be valid php literals.
-	 *    the comment part is optional.
-	 *
-	 * all lines can be padded by space.
+	 * Validate a blank line, line comment, or define() call with a literal value.
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param string $line The string to validate.
+	 * @param string $line Line of PHP settings.
 	 *
-	 * @return bool true if valid, otherwise false.
+	 * @return bool Whether the entire line is allowed.
 	 */
-	private static function valid_user_setting_line( string $line ) : bool {
+	private static function valid_user_setting_line( string $line ): bool {
+		$line = trim( $line );
 
-		$trimmed = trim( $line );
-		if ( empty( $trimmed ) ) {
-			$result[] = $line;
-			return true;
-		}
-		if ( '//' === substr( $trimmed, 0, 2 ) ) {
-			$result[] = $line;
-			return true;
-		}
-		preg_match( '#^define\(\s*([\"\\\'][A-Z_a-z]*[\"\\\'])\s*,\s*([^\)]*)\s*\)\s*;\s*(\\/\\/.*)?#', $trimmed, $matches );
-		if ( 2 >= count( $matches ) ) {
-			// No matches for the two essential parts.
-			return false;
-		}
-		$delim = substr( $matches[1], 0, 1 );
-		if ( substr( $matches[1], -1, 1 ) !== $delim ) {
-			// First and last quote style do not match.
-			return false;
-		}
-		$second = trim( $matches[2] );
-		if ( empty( $second ) ) {
-			// No value as second parameter to the define.
-			return false;
-		}
-
-		if ( is_numeric( $second ) || ( 'false' === $second ) || ( 'true' === $second ) ) {
-			// It is a valid number or bool.
+		// Allow blank lines to separate settings.
+		if ( '' === $line ) {
 			return true;
 		}
 
-		// Not a numeric nor boolean value, check for valid string.
-		$delim = substr( $second, 0, 1 );
-		if ( ( "'" !== $delim ) && ( '"' !== $delim ) || ( 1 === strlen( $second ) ) ) {
-			// string do not start with a quote or not long enough to have two quotes.
+		$marker = self::USER_SECTION_PREFIX . ' %s ' . self::USER_SECTION_MARKER;
+
+		// Reserve the User section markers for the configuration file.
+		if ( in_array( $line, [ sprintf( $marker, 'BEGIN' ), sprintf( $marker, 'END' ) ], true ) ) {
 			return false;
 		}
 
-		if ( substr( $second, -1, 1 ) !== $delim ) {
-			// First and last quote style do not match.
+		// Parse the line as PHP to catch syntax errors such as invalid numeric literals.
+		try {
+			$tokens = PhpToken::tokenize( '<?php ' . $line, TOKEN_PARSE );
+		} catch ( \ParseError ) {
 			return false;
 		}
 
-		// get the actual content between the quotes.
-		$content = substr( $second, 1, -1 );
+		// Skip the added opening tag and whitespace when checking the shape of the line.
+		$tokens = array_values( array_filter( $tokens, static fn ( PhpToken $token ): bool => ! $token->is( [ T_OPEN_TAG, T_WHITESPACE ] ) ) );
+		$last   = end( $tokens );
 
-		/*
-		 * check that if the sorounding quote is part of the content, it is escaped
-		 * by removing escaped quotes and checking if any are left behind.
-		 */
-		$stripped = str_replace( '\\' . $delim, '', $content );
-		if ( false !== strpos( $stripped, $delim ) ) {
+		// Allow a trailing // comment after a setting.
+		if ( $last && $last->is( T_COMMENT ) && str_starts_with( $last->text, '//' ) ) {
+			array_pop( $tokens );
+		}
+
+		// Accept a line that contains only a // comment.
+		if ( [] === $tokens ) {
+			return true;
+		}
+
+		$count = count( $tokens );
+
+		// A define() call with a literal value takes seven tokens, plus one for an optional numeric sign.
+		if ( 7 !== $count && 8 !== $count ) {
 			return false;
 		}
 
-		return true;
+		// Require a define() call with two arguments separated by a comma.
+		if ( 'define' !== $tokens[0]->text || ! $tokens[1]->is( '(' ) || ! $tokens[3]->is( ',' ) ) {
+			return false;
+		}
+
+		// Require the closing parenthesis and semicolon at the end of the statement.
+		if ( ! $tokens[$count - 2]->is( ')' ) || ! $tokens[$count - 1]->is( ';' ) ) {
+			return false;
+		}
+
+		// Require a quoted constant name made of ASCII letters, digits, and underscores, starting with a letter or underscore.
+		if ( ! $tokens[2]->is( T_CONSTANT_ENCAPSED_STRING ) || ! preg_match( '/\A[A-Za-z_][A-Za-z_0-9]*\z/', substr( $tokens[2]->text, 1, -1 ) ) ) {
+			return false;
+		}
+
+		// Allow a leading plus or minus only on a number.
+		if ( 8 === $count ) {
+			return $tokens[4]->is( [ '+', '-' ] ) && $tokens[5]->is( [ T_LNUMBER, T_DNUMBER ] );
+		}
+
+		// Accept a literal string, number, or boolean as the constant value.
+		return $tokens[4]->is( [ T_CONSTANT_ENCAPSED_STRING, T_LNUMBER, T_DNUMBER ] )
+			|| ( $tokens[4]->is( T_STRING ) && in_array( strtolower( $tokens[4]->text ), [ 'true', 'false' ], true ) );
 	}
 
 	/**
-	 * Sanitize a string to a format appropriate to be used in the user section
-	 * of wp-config.php.
-	 *
-	 * The user section can have
-	 *  - Empty lines
-	 *  - lines begining with '//' (php line comment token)
-	 *  - lines of the format 'define("...",...);'
-	 *    double quotes and single quotes can be used as delimiters for the first value, both
-	 *    values should be valid php literals.
-	 *
-	 * all lines can be padded by space.
-	 *
-	 * Sanitization will remove lines that do not match the format.
+	 * Check whether every line of the User section is valid.
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param string $value The string to sanitize.
+	 * @param string $settings Settings for the User section.
 	 *
-	 * @return string The sanitized string.
+	 * @return bool Whether every line is valid.
 	 */
-	public static function sanitize_user_setting( string $value ) : string {
-		$result = [];
+	public static function user_settings_are_valid( string $settings ): bool {
+		$lines = preg_split( "/\r\n|\n|\r/", $settings );
 
-		$lines = explode( "\n", $value );
+		// Every line must pass validation.
 		foreach ( $lines as $line ) {
-			if ( static::valid_user_setting_line( $line ) ) {
-				$result[] = $line;
+			if ( ! static::valid_user_setting_line( $line ) ) {
+				return false;
 			}
 		}
 
-		return join( "\n", $result );
+		return true;
 	}
 
 	/**
@@ -186,93 +178,137 @@ class wp_config {
 	 *
 	 * @since 1.0.0
 	 *
-	 * @return string Content between the User markers, excluding the marker lines.
+	 * @return string Content between the User markers.
+	 *
+	 * @throws Marker_File_Exception If the User markers are invalid.
 	 */
 	public function user_section_in_file(): string {
-		if ( ! function_exists( 'extract_marked_section' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/misc.php';
-		}
+		$contents = file_get_contents( $this->filename );
+		$lines    = preg_split( "/\r\n|\n|\r/", $contents );
+		[ 'start' => $start, 'end' => $end ] = $this->user_section_bounds( $lines );
 
-		$lock  = new \calmpress\filesystem\Path_Lock( $this->filename );
-		$lines = extract_marked_section( $this->filename, self::USER_SECTION_MARKER, self::USER_SECTION_PREFIX );
-
-		return implode( "\n", $lines );
+		return implode( "\n", array_slice( $lines, $start + 1, $end - $start - 1 ) );
 	}
 
 	/**
 	 * Compare settings with the file's User section after normalizing line endings.
 	 *
-	 * Whitespace, blank lines, and comments remain significant.
-	 *
 	 * @since 1.0.0
 	 *
 	 * @param string $settings User settings to compare with the file.
 	 *
-	 * @return bool Whether the settings match the file's User section.
+	 * @return bool Whether the file's User section matches the settings.
+	 *
+	 * @throws Marker_File_Exception If the User markers are invalid.
 	 */
 	public function user_section_matches( string $settings ): bool {
-		if ( ! function_exists( 'extract_marked_section' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/misc.php';
-		}
+		$file_settings       = $this->user_section_in_file();
+		$normalized_settings = str_replace( [ "\r\n", "\r" ], "\n", $settings );
 
-		$lock = new \calmpress\filesystem\Path_Lock( $this->filename );
-
-		return marker_section_matches( $this->filename, self::USER_SECTION_MARKER, $settings, self::USER_SECTION_PREFIX );
+		return $normalized_settings === $file_settings;
 	}
 
 	/**
-	 * Save a string as the user section in the file.
-	 *
-	 * The string is sanitized before save.
+	 * Save the User section by staging and replacing the configuration file.
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param string                             $settings The settings to store in the user section.
-	 * @param \calmpress\filesystem\Filesystem_Access $credentials The credential that should be used to extract
-	 *                             the stream and context which should be used for writting.
+	 * @param string            $settings User settings.
+	 * @param Filesystem_Access $credentials Filesystem access used to write the replacement.
 	 *
-	 * @throws \calmpress\filesystem\Marker_File_Exception If reading or writing the file fails.
+	 * @throws Marker_File_Exception If the User markers are invalid.
+	 * @throws \LogicException If the settings are invalid.
+	 * @throws \RuntimeException If the replacement cannot be written.
 	 */
-	public function save_user_section_to_file( string $settings, \calmpress\filesystem\Filesystem_Access $credentials ) {
-		$sanitized = static::sanitize_user_setting( $settings );
+	public function save_user_section_to_file( string $settings, Filesystem_Access $credentials ) {
+		$lock     = new Path_Lock( $this->filename );
+		$contents = file_get_contents( $this->filename );
+		$updated  = $this->contents_with_user_settings( $contents, $settings );
 
-		/*
-		 * WordPress associate this function only with admin.
-		 * As we want to avoid making structural changes to file
-		 * in order to keep merging easy we need to use this hack.
-		 */
-		if ( ! function_exists( 'insert_with_markers' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/misc.php';
+		if ( $contents === $updated ) {
+			return;
 		}
 
-		$stream = $credentials->stream_url_from_path( $this->filename );
-		$lock   = new \calmpress\filesystem\Path_Lock( $this->filename );
-		insert_with_markers( $stream, self::USER_SECTION_MARKER, $sanitized, self::USER_SECTION_PREFIX, $credentials->stream_context() );
+		$permissions = @fileperms( $this->filename );
+
+		// Use the installer's file permissions when the current mode is unavailable.
+		if ( false === $permissions ) {
+			$permissions = 0644;
+		}
+
+		Utils::write_file( $credentials, $this->filename, $updated, $permissions & 0777 );
 	}
 
 	/**
-	 * The content of the file that will result from applying the user settings.
+	 * Generate the complete file contents for a manual update.
 	 *
 	 * @since 1.0.0
 	 *
-	 * @param string $user_settings The user setting to apply.
+	 * @param string $user_settings Settings for the User section.
 	 *
-	 * @return string The content of the file after the settings are applied.
+	 * @return string Complete file contents.
+	 *
+	 * @throws Marker_File_Exception If the User markers are invalid.
+	 * @throws \LogicException If the settings are invalid.
 	 */
-	public function expected_file_content( string $user_settings ) : string {
-		$setting = static::sanitize_user_setting( $user_settings );
-		$insertion = explode( "\n", $setting );
+	public function expected_file_content( string $user_settings ): string {
+		return $this->contents_with_user_settings( file_get_contents( $this->filename ), $user_settings );
+	}
 
-		$lock    = new \calmpress\filesystem\Path_Lock( $this->filename );
-		$current = file_get_contents( $this->filename );
+	/**
+	 * Find the opening and closing User markers in the file.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string[] $lines Configuration file lines.
+	 *
+	 * @return array{start: int, end: int} Zero-based indices of the opening and closing markers.
+	 *
+	 * @throws Marker_File_Exception If the markers are missing, repeated, or out of order.
+	 */
+	private function user_section_bounds( array $lines ): array {
+		$marker  = self::USER_SECTION_PREFIX . ' %s ' . self::USER_SECTION_MARKER;
+		$markers = array_map( static fn ( string $line ): string => trim( $line, " \t" ), $lines );
+		$start   = array_keys( $markers, sprintf( $marker, 'BEGIN' ), true );
+		$end     = array_keys( $markers, sprintf( $marker, 'END' ), true );
 
-		// Split the content to lines based on all possible line endings.
-		$lines = preg_split( "/\r\n|\n|\r/", $current );
+		// Require exactly one opening marker followed by exactly one closing marker.
+		if ( 1 !== count( $start ) || 1 !== count( $end ) || $start[0] >= $end[0] ) {
+			throw new Marker_File_Exception( 'Invalid User section markers in wp-config.php.', Marker_File_Exception::READ_FAILED );
+		}
 
-		$newlines = insert_with_markers_into_array( $lines, self::USER_SECTION_MARKER, $insertion, self::USER_SECTION_PREFIX );
+		return [
+			'start' => $start[0],
+			'end'   => $end[0],
+		];
+	}
 
-		// Generate the new file data.
-		$new_file_data = implode( "\n", $newlines );
-		return $new_file_data;
+	/**
+	 * Replace the lines between the User markers with validated settings.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $contents Original file contents.
+	 * @param string $settings Settings for the User section.
+	 *
+	 * @return string Complete file contents with the new settings.
+	 *
+	 * @throws Marker_File_Exception If the User markers are invalid.
+	 * @throws \LogicException If the settings are invalid.
+	 */
+	private function contents_with_user_settings( #[\SensitiveParameter] string $contents, string $settings ): string {
+		$settings = str_replace( [ "\r\n", "\r" ], "\n", $settings );
+
+		// Validate the new settings before inserting them between the markers.
+		if ( ! static::user_settings_are_valid( $settings ) ) {
+			throw new \LogicException( 'Invalid wp-config.php User settings.' );
+		}
+
+		$lines = preg_split( "/\r\n|\n|\r/", $contents );
+		[ 'start' => $start, 'end' => $end ] = $this->user_section_bounds( $lines );
+
+		array_splice( $lines, $start + 1, $end - $start - 1, '' === $settings ? [] : explode( "\n", $settings ) );
+
+		return implode( "\n", $lines );
 	}
 }
