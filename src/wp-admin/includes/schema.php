@@ -1241,6 +1241,7 @@ We hope you enjoy your new site. Thanks!
 		'subdomain_install'           => $subdomain_install,
 		'user_count'                  => get_site_option( 'user_count' ),
 		'active_sitewide_plugins'     => array(),
+		'htaccess_user_section'       => '',
 		'WPLANG'                      => get_locale(),
 		// Initialize the structure for mail gateway info.
 		'calm_email_delivery'        => [

@@ -10,6 +10,8 @@ declare(strict_types=1);
 
 namespace calmpress\admin;
 
+use calmpress\webservers\Htaccess;
+
 /**
  * Utility class to group admin notices related code.
  *
@@ -18,45 +20,44 @@ namespace calmpress\admin;
 class Admin_Notices {
 
 	/**
-	 * Output an ".htaccess needs to be resaved" admin notice when the content of
-	 * the WordPress section of the .htaccess file is not the same as the one
-	 * calculated in code.
-	 *
-	 * The notice is not displayed on multisite setup, and it is displayed only
-	 * for admins when the site uses apache.
+	 * Show an admin error when .htaccess rules need updating.
 	 *
 	 * @since 1.0.0
 	 */
 	public static function htaccess_update_nag() {
-		global $wp_rewrite;
-
-		$nag = false;
-
-		if ( ! is_multisite() && is_super_admin() && is_apache() ) {
-			if ( ! marker_section_matches( ABSPATH . '.htaccess', 'WordPress', $wp_rewrite->mod_rewrite_rules() ) ) {
-				$nag = true;
-			}
+		if ( ! is_super_admin() || ! is_apache() ) {
+			return;
 		}
 
-		if ( $nag ) {
-			$msg = sprintf(
-				/* translators: 1: The file name, 2: the section name */
-				esc_html__( 'The %1$s file contain different settings in its %2$s section than what it should have.' ),
-				'<code>.htaccess</code>',
-				'<code>WordPress</code>'
+		require_once ABSPATH . 'wp-admin/includes/misc.php';
+
+		$file_path      = get_home_path() . '.htaccess';
+		$expected_rules = Htaccess::expected_wordpress_block();
+
+		if ( marker_section_matches( $file_path, 'WordPress', $expected_rules ) ) {
+			return;
+		}
+
+		$message = sprintf(
+			/* translators: %s: The file name. */
+			esc_html__( 'The rules in %s differ from the configuration calmPress generates for this installation.' ),
+			'<code>.htaccess</code>'
+		);
+
+		$screen             = get_current_screen();
+		$on_htaccess_screen = $screen && in_array( $screen->id, [ 'options-htaccess', 'options-htaccess-network' ], true );
+
+		if ( ! $on_htaccess_screen ) {
+			$url      = is_multisite() ? network_admin_url( 'options-htaccess.php' ) : admin_url( 'options-htaccess.php' );
+			$message .= ' ' . sprintf(
+				/* translators: 1: Opening link to .htaccess settings, 2: Closing link. */
+				esc_html__( 'Update the file on the %1$s.htaccess settings page%2$s.' ),
+				'<a href="' . esc_url( $url ) . '">',
+				'</a>'
 			);
-			$screen = get_current_screen();
-			if ( $screen && ( 'options-htaccess' !== $screen->id ) ) {
-				$msg .= '<br>' . sprintf(
-					/* translators: 1: The file name, 2: Openning link to .htaccess settings page, 3: Closing </a> */
-					esc_html__( 'You can fix the %1$s file by going to the %2$shtaccess settings page%3$s which will automatically try to update the file, and follow additional instructions if it fails.' ),
-					'<code>.htaccess</code>',
-					'<a href="' . esc_url( admin_url( 'options-htaccess.php' ) ) . '">',
-					'</a>'
-				);
-			}
-			echo "<div class='notice notice-error'><p>$msg</p></div>";
 		}
+
+		wp_admin_notice( $message, [ 'type' => 'error' ] );
 	}
 
 	/**

@@ -9,11 +9,13 @@ declare(strict_types=1);
 
 namespace calmpress\admin\htaccess;
 
+use calmpress\webservers\Htaccess;
+
 /** WordPress Administration Bootstrap */
 require_once dirname( __FILE__ ) . '/admin.php';
 
 if ( ! is_super_admin() ) {
-	wp_die( esc_html__( 'Sorry, you are not allowed to manage .htaccess for this site.' ) );
+	wp_die( esc_html__( 'Sorry, you are not allowed to manage .htaccess for this installation.' ) );
 }
 
 if ( ! is_apache() ) {
@@ -21,28 +23,20 @@ if ( ! is_apache() ) {
 }
 
 if ( is_multisite() ) {
-	wp_die( 'The .htaccess editor is not available on a network installation.', '', [ 'response' => 403 ] );
+	wp_die( esc_html__( 'The .htaccess editor is available in Network Admin.' ), '', [ 'response' => 403 ] );
 }
 
 $title       = __( '.htaccess Settings' );
 $parent_file = 'options-general.php';
 
-$home_path = ABSPATH;
 $file_path = ABSPATH . '.htaccess';
 
-$update_required = false;
-
-if ( ( ! file_exists( $file_path ) && is_writable( $home_path ) ) || is_writable( $file_path ) ) {
-	$writable = true;
-} else {
-	$writable = false;
-}
-
-$update_required = ! marker_section_matches( $file_path, 'WordPress', $wp_rewrite->mod_rewrite_rules() );
+$expected_rules  = Htaccess::expected_wordpress_block();
+$update_required = ! marker_section_matches( $file_path, 'WordPress', $expected_rules );
 
 add_settings_section(
 	'calm-htaccess-user-section',
-	__( 'User section' ),
+	__( 'Custom rules' ),
 	'',
 	'htaccess'
 );
@@ -145,86 +139,63 @@ function validation_error_notice( \WP_Error $errors ) {
 	);
 }
 
-$credential_initial_state = [];
+$wordpress_preview     = '';
+$wordpress_credentials = [];
+$htaccess_saved        = false;
 
 if ( $update_required ) {
+	if ( isset( $_POST['calm_htaccess_wordpress_ftp_nonce'] ) ) {
+		check_admin_referer( 'calm_htaccess_wordpress_ftp', 'calm_htaccess_wordpress_ftp_nonce' );
 
-	$saved = false;
-	if ( $writable ) {
-		$saved = save_mod_rewrite_rules();
-		if ( ! $saved ) {
-			save_fail_notice();
-		}
-	} elseif ( isset( $_POST['calm_htacess_ftp_nonce'] )
-		&& wp_verify_nonce( wp_unslash( $_POST['calm_htacess_ftp_nonce'] ), 'calm_htacess_ftp' )
-		) {
-		$credential_initial_state = wp_unslash( $_POST );
+		$wordpress_credentials = wp_unslash( $_POST );
 
-		$connection_failure = __( 'The file could not be updated through this connection. Check the connection settings and file permissions.' );
 		try {
-			$connection_credentials = \calmpress\filesystem\Filesystem_Access_Over_FTP_Or_SFTP::writable_directory_access( $credential_initial_state, dirname( $file_path ) );
+			$access = \calmpress\filesystem\Filesystem_Access_Over_FTP_Or_SFTP::writable_directory_access( $wordpress_credentials, ABSPATH );
 
-			if ( is_wp_error( $connection_credentials ) ) {
-				validation_error_notice( $connection_credentials );
+			if ( is_wp_error( $access ) ) {
+				validation_error_notice( $access );
 			} else {
-				$url = $connection_credentials->stream_url_from_path( $file_path );
-				$lock = new \calmpress\filesystem\Path_Lock( $file_path );
-				$saved = insert_with_markers( $url, 'WordPress', explode( "\n", $wp_rewrite->mod_rewrite_rules() ), '#', $connection_credentials->stream_context() );
+				Htaccess::update( $access );
+				$htaccess_saved = true;
 			}
-		} catch ( \calmpress\filesystem\Marker_File_Exception $error ) {
+		} catch ( \calmpress\filesystem\Marker_File_Exception | \calmpress\filesystem\Filesystem_Access_Exception $error ) {
 			save_fail_notice( $error->to_wp_error()->get_error_message() );
-		} catch ( \Throwable ) {
-			save_fail_notice( $connection_failure );
+		} catch ( \RuntimeException $error ) {
+			$failure = new \calmpress\filesystem\File_Write_Exception( $file_path, \calmpress\filesystem\File_Write_Exception::WRITE_FAILED, $error->getMessage() );
+			save_fail_notice( $failure->getMessage() );
 		}
 	} else {
-		add_action(
-			'admin_notices',
-
-			/**
-			 * Display a link to the credentials required for updating .htaccess.
-			 *
-			 * @since calmPress 1.0.0
-			 */
-			static function () {
-				?>
-				<div class="notice notice-error is-dismissible">
-					<p>
-					<?php
-					printf(
-						/* translators: 1: File name, 2: Opening link to connection credentials form, 3: Closing link. */
-						esc_html__( '%1$s is not writable. Please provide %2$sFTP or SFTP credentials%3$s to perform the file update.' ),
-						'<code>.htaccess</code>',
-						'<a href="#connection-credentials">',
-						'</a>'
-					);
-					?>
-					</p>
-				</div>
-				<?php
-			}
-		);
+		try {
+			Htaccess::update( new \calmpress\filesystem\Local_Filesystem_Access() );
+			$htaccess_saved = true;
+		} catch ( \RuntimeException ) {
+			$htaccess_saved = false;
+		}
 	}
 
-	if ( $saved ) {
-		add_action(
-			'admin_notices',
-			static function () {
-				?>
-				<div class='updated notice is-dismissible'>
-					<p>
-					<?php
-					printf(
-						/* translators: 1: The file name */
-						esc_html__( 'The %1$s file was updated.' ),
-						'<code>.htaccess</code>'
-					);
-					?>
-					</p>
-				</div>
-				<?php
-			}
-		);
+	$update_required = ! $htaccess_saved;
+
+	if ( $update_required ) {
+		$wordpress_preview = Htaccess::contents_with_wordpress_rules( $expected_rules );
 	}
+}
+
+if ( $update_required ) {
+	wp_enqueue_script( 'clipboard' );
+	wp_add_inline_script(
+		'clipboard',
+		"new ClipboardJS( '.calm-htaccess-copy', {
+			target: function ( button ) {
+				const rules = document.querySelector( button.dataset.clipboardTarget );
+				rules.focus();
+				return rules;
+			}
+		} ).on( 'success', function ( event ) {
+			const status = event.trigger.nextElementSibling;
+			status.textContent = status.dataset.copied;
+			event.clearSelection();
+		} );"
+	);
 }
 
 require ABSPATH . 'wp-admin/admin-header.php';
@@ -233,35 +204,31 @@ require ABSPATH . 'wp-admin/admin-header.php';
 <div class="wrap">
 	<h1><?php echo esc_html( $title ); ?></h1>
 
-	<form method="post" action="options.php" novalidate="novalidate">
-		<?php
-		settings_fields( 'htaccess' );
-		do_settings_sections( 'htaccess' );
-		submit_button();
-		?>
-	</form>
 	<?php
-	if ( $update_required && ! $saved  ) {
-		?>
-		<p>
-			<?php
-			printf(
-				/* translators: 1: .htaccess */
-				esc_html__( 'If your %1$s file was writable, we could update it, but it isn&#8217;t (which is a good thing!)' ),
-				'<code>.htaccess</code>'
-			);
-			?>
-		</p>
-		<h2 id="connection-credentials"><?php esc_html_e( 'Connection credentials' ); ?></h2>
-		<p><?php esc_html_e( 'Supply FTP or SFTP credentials to save the file, or update it with the content below.' ); ?></p>
-		<?php
-		echo \calmpress\filesystem\Filesystem_Access_Over_FTP_Or_SFTP::form( $credential_initial_state, 'calm_htacess_ftp', __( 'Update .htaccess' ), '' );
-		?>
-		<h2><?php esc_html_e( '.htaccess content to save' ); ?></h2>
-		<p><textarea rows="6" class="large-text readonly" onclick="this.focus();this.select()" name="rules" id="rules" readonly="readonly"><?php echo esc_textarea( "# BEGIN WordPress\n" . $wp_rewrite->mod_rewrite_rules() . "# END WordPress\n" ); ?></textarea></p>
-		<?php
+	if ( $htaccess_saved ) {
+		wp_admin_notice( esc_html__( 'The .htaccess file was updated.' ), [ 'type' => 'success' ] );
 	}
 	?>
+	<?php if ( $update_required ) { ?>
+		<h2><?php esc_html_e( 'Configuration update' ); ?></h2>
+		<p><?php esc_html_e( 'Supply FTP or SFTP credentials to update .htaccess.' ); ?></p>
+		<?php echo \calmpress\filesystem\Filesystem_Access_Over_FTP_Or_SFTP::form( $wordpress_credentials, 'calm_htaccess_wordpress_ftp', __( 'Update .htaccess' ), '' ); ?>
+		<h3 id="calm-htaccess-rules-heading"><?php esc_html_e( '.htaccess rules to apply' ); ?></h3>
+		<p><?php esc_html_e( 'To update the file manually, replace its contents with the rules below.' ); ?></p>
+		<p><textarea id="calm-htaccess-rules" aria-labelledby="calm-htaccess-rules-heading" rows="8" class="large-text readonly" onclick="this.select()" readonly="readonly"><?php echo esc_textarea( $wordpress_preview ); ?></textarea></p>
+		<p>
+			<button type="button" class="button calm-htaccess-copy" data-clipboard-target="#calm-htaccess-rules"><?php esc_html_e( 'Copy rules' ); ?></button>
+			<span role="status" data-copied="<?php esc_attr_e( 'Copied!' ); ?>"></span>
+		</p>
+	<?php } else { ?>
+		<form method="post" action="options.php" novalidate="novalidate">
+			<?php
+			settings_fields( 'htaccess' );
+			do_settings_sections( 'htaccess' );
+			submit_button();
+			?>
+		</form>
+	<?php } ?>
 </div>
 
 <?php

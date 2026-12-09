@@ -7,6 +7,8 @@
  * @since 1.5.0
  */
 
+use calmpress\webservers\Htaccess;
+
 /**
  * Core class used to implement a rewrite component API.
  *
@@ -1328,12 +1330,11 @@ class WP_Rewrite {
 	 * the WordPress rewrite rules one.
 	 *
 	 * @since 1.5.0
-	 * @since calmPress 1.0.0
+
 	 *
 	 * @return string
 	 */
 	public function mod_rewrite_rules() {
-
 		$site_root = parse_url( site_url() );
 		if ( isset( $site_root['path'] ) ) {
 			$site_root = trailingslashit( $site_root['path'] );
@@ -1346,45 +1347,7 @@ class WP_Rewrite {
 			$home_root = '/';
 		}
 
-		$rules = "<IfModule php_module>\n" .
-			"php_value upload_max_filesize 64M\n" .
-			"php_value post_max_size 80M\n" .
-			"</IfModule>\n\n";
-
-		// Add user configured rules.
-		$user_rules = (string) get_option( 'htaccess_user_section' );
-		if ( ! empty( $user_rules ) ) {
-			$rules .= "\n# BEGIN User\n";
-			$rules .= "$user_rules\n";
-			$rules .= "# END User\n\n";
-		}
-
-		/*
-		 * Add generic calmPress rules.
-		 */
-
-		// Add rules to prevent access to wp-config.php.
-		$rules .= "<Files wp-config.php>\n";
-		$rules .= "Require all denied\n";
-		$rules .= "</Files>\n";
-
-		// rewrite rules.
-		$rules .= "\n<IfModule mod_rewrite.c>\n";
-		$rules .= "RewriteEngine On\n";
-		$rules .= "RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]\n";
-		$rules .= "RewriteBase $home_root\n";
-
-		// Prevent -f checks on index.php.
-		$rules .= "RewriteRule ^index\.php$ - [L]\n";
-
-		// Prevent access to files and directories starting with a ".".
-		$rules .= "RewriteRule (^|/)\. - [F]\n";
-
-		// Prevent access to php files in wp-includes.
-		$rules .= "RewriteRule ^wp-includes/(.*)\.php$ - [F]\n";
-
-		// Prevent access to php files in wp-content.
-		$rules .= "RewriteRule ^wp-content/(.*)\.php$ - [F]\n";
+		$rules = '';
 
 		// Add in the rules that don't redirect to WP's index.php (and thus shouldn't be handled by WP at all).
 		foreach ( (array) $this->non_wp_rules as $match => $query ) {
@@ -1418,33 +1381,8 @@ class WP_Rewrite {
 				"RewriteRule . {$home_root}{$this->index} [L]\n";
 		}
 
-		$rules .= "</IfModule>\n";
-
-		// Add compression related rules.
-		$rules .= "\n<IfModule mod_deflate.c>\n" .
-		  "AddOutputFilterByType DEFLATE application/javascript\n" .
-		  "AddOutputFilterByType DEFLATE application/x-javascript\n" .
-		  "AddOutputFilterByType DEFLATE application/xml\n" .
-		  "AddOutputFilterByType DEFLATE image/svg+xml\n" .
-		  "AddOutputFilterByType DEFLATE text/css\n" .
-		  "AddOutputFilterByType DEFLATE text/html\n" .
-		  "AddOutputFilterByType DEFLATE text/javascript\n" .
-		  "AddOutputFilterByType DEFLATE text/xml\n" .
-		"</IfModule>\n";
-
-		$rules .= "\n<IfModule mod_expires.c>\n" .
-		"ExpiresActive On\n" .
-		"ExpiresByType text/css \"access 1 month\"\n" .
-		"ExpiresByType image/gif \"access 1 month\"\n" .
-		"ExpiresByType image/png \"access 1 month\"\n" .
-		"ExpiresByType image/jpg \"access 1 month\"\n" .
-		"ExpiresByType image/jpeg \"access 1 month\"\n" .
-		"ExpiresByType image/svg+xml \"access 1 month\"\n" .
-		"ExpiresByType image/x-icon \"access 1 month\"\n" .
-		"ExpiresByType application/pdf \"access 1 month\"\n" .
-		"ExpiresByType application/javascript \"access 1 month\"\n" .
-		"ExpiresByType text/x-javascript \"access 1 month\"\n" .
-		"</IfModule>\n";
+		$user_rules = (string) get_option( 'htaccess_user_section' );
+		$rules      = Htaccess::generate_based_on_template( Htaccess::rewrite_protection( $home_root ), $rules, $user_rules ) . "\n";
 
 		/**
 		 * Filters the list of rules formatted for output to an .htaccess file.

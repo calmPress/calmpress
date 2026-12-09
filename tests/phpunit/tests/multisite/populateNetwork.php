@@ -16,7 +16,7 @@
  */
 class Tests_Multisite_PopulateNetwork extends WP_UnitTestCase {
 	/**
-	 * Register the installed main site and set its permalinks for a subdirectory network.
+	 * Register the installed main site and initialize the network configuration.
 	 *
 	 * @since calmPress 1.0.0
 	 */
@@ -43,6 +43,7 @@ class Tests_Multisite_PopulateNetwork extends WP_UnitTestCase {
 			$this->assertSame( $domain, $site->domain );
 			$this->assertSame( '/', $site->path );
 			$this->assertSame( 1, (int) get_network_option( $network_id, 'main_site' ) );
+			$this->assertSame( '', get_network_option( $network_id, 'htaccess_user_section' ) );
 			$this->assertSame( '/blog/%year%/%monthnum%/%day%/%postname%/', get_option( 'permalink_structure' ) );
 		} finally {
 			$wp_rewrite->set_permalink_structure( $original_permalinks );

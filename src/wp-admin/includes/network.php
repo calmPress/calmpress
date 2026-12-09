@@ -186,6 +186,12 @@ function network_step1( $errors = false ) {
 	<p><?php _e( 'Fill in the information below and you&#8217;ll be on your way to creating a network of calmPress sites. Configuration files will be created in the next step.' ); ?></p>
 	<?php
 
+	if ( is_apache() && '' !== trim( (string) get_option( 'htaccess_user_section' ) ) ) {
+		?>
+		<p><?php esc_html_e( 'Your custom .htaccess rules will be removed during the upgrade.' ); ?></p>
+		<?php
+	}
+
 	if ( isset( $_POST['subdomain_install'] ) ) {
 		$subdomain_install = (bool) $_POST['subdomain_install'];
 	} elseif ( apache_mod_loaded( 'mod_rewrite' ) ) { // Assume nothing.
@@ -268,17 +274,6 @@ function network_step1( $errors = false ) {
 
 		<?php
 	endif;
-
-	if ( WP_CONTENT_DIR !== ABSPATH . 'wp-content' && ( allow_subdirectory_install() || ! allow_subdomain_install() ) ) {
-		$subdirectory_warning_message  = '<strong>' . __( 'Warning:' ) . '</strong> ';
-		$subdirectory_warning_message .= __( 'Subdirectory networks may not be fully compatible with custom wp-content directories.' );
-		wp_admin_notice(
-			$subdirectory_warning_message,
-			array(
-				'additional_classes' => array( 'error', 'inline' ),
-			)
-		);
-	}
 
 	$is_www = str_starts_with( $hostname, 'www.' );
 	if ( $is_www ) :
@@ -394,7 +389,7 @@ function network_step1( $errors = false ) {
  * Prints step 2 for Network installation process.
  *
  * @since 3.0.0
- * @since calmPress 1.0.0 Shows the localized Apache rewrite rules for subdirectory networks.
+ * @since calmPress 1.0.0 Directs Apache installations to the network .htaccess settings.
  *
  * @global wpdb $wpdb     WordPress database abstraction object.
  *
@@ -403,14 +398,13 @@ function network_step1( $errors = false ) {
 function network_step2( $errors = false ) {
 	global $wpdb;
 
+	require_once ABSPATH . 'wp-admin/includes/misc.php';
+
 	$hostname          = get_clean_basedomain();
 	$slashed_home      = trailingslashit( get_option( 'home' ) );
 	$base              = parse_url( $slashed_home, PHP_URL_PATH );
-	$document_root_fix = str_replace( '\\', '/', realpath( $_SERVER['DOCUMENT_ROOT'] ) );
-	$abspath_fix       = str_replace( '\\', '/', ABSPATH );
-	$home_path         = str_starts_with( $abspath_fix, $document_root_fix ) ? $document_root_fix . $base : get_home_path();
-	$wp_siteurl_subdir = preg_replace( '#^' . preg_quote( $home_path, '#' ) . '#', '', $abspath_fix );
-	$rewrite_base      = ! empty( $wp_siteurl_subdir ) ? ltrim( trailingslashit( $wp_siteurl_subdir ), '/' ) : '';
+	$abspath_fix       = wp_normalize_path( ABSPATH );
+	$home_path         = get_home_path();
 
 	$location_of_wp_config = $abspath_fix;
 	if ( ! file_exists( ABSPATH . 'wp-config.php' ) && file_exists( dirname( ABSPATH ) . '/wp-config.php' ) ) {
@@ -537,96 +531,29 @@ define( 'BLOG_ID_CURRENT_SITE', 1 );
 		);
 		echo '</p></li>';
 
-	} else { // End is_nginx(). Construct an .htaccess file instead:
+	} elseif ( is_apache() ) {
+		echo '<li>';
 
-		require_once ABSPATH . 'wp-admin/includes/install-utilities.php';
+		$htaccess_url = network_admin_url( 'options-htaccess.php' );
 
-		$rewrite_rules = <<<RULES
-RewriteEngine On
-RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-RewriteBase {$base}
-RewriteRule ^index\.php$ - [L]
-RewriteRule (^|/)\. - [F]
-RewriteRule ^wp-includes/(.*)\.php$ - [F]
-RewriteRule ^wp-content/(.*)\.php$ - [F]
-# add a trailing slash to /wp-admin
-RewriteRule ^wp-admin$ wp-admin/ [R=301,L]
-
-RewriteCond %{REQUEST_FILENAME} -f [OR]
-RewriteCond %{REQUEST_FILENAME} -d
-RewriteRule ^ - [L]
-RewriteRule ^(wp-(content|admin|includes).*) {$rewrite_base}\$1 [L]
-RewriteRule ^(.*\.php)$ {$rewrite_base}\$1 [L]
-RewriteRule . index.php [L]
-RULES;
-
-		if ( ! $subdomain_install ) {
-			$rewrite_rules = network_subdirectory_rewrite_rules( $base, $rewrite_base );
+		if ( ! is_multisite() ) {
+			$htaccess_url = wp_login_url( admin_url( 'network/options-htaccess.php' ) );
 		}
 
-		$htaccess_file = <<<EOF
-<files wp-config.php>
-order allow,deny
-deny from all
-</files>
-{$rewrite_rules}
-
-<IfModule mod_deflate.c>
-  AddOutputFilterByType DEFLATE application/javascript
-  AddOutputFilterByType DEFLATE application/x-javascript
-  AddOutputFilterByType DEFLATE application/xml
-  AddOutputFilterByType DEFLATE image/svg+xml
-  AddOutputFilterByType DEFLATE text/css
-  AddOutputFilterByType DEFLATE text/html
-  AddOutputFilterByType DEFLATE text/javascript
-  AddOutputFilterByType DEFLATE text/xml
-</IfModule>
-
-<IfModule mod_expires.c>
-ExpiresActive On
-ExpiresByType text/css "access 1 month"
-ExpiresByType image/gif "access 1 year"
-ExpiresByType image/png "access 1 year"
-ExpiresByType image/jpg "access 1 year"
-ExpiresByType image/jpeg "access 1 year"
-ExpiresByType image/svg+xml "access 1 year"
-ExpiresByType image/x-icon "access 1 year"
-ExpiresByType application/pdf "access 1 month"
-ExpiresByType application/javascript "access 1 month"
-ExpiresByType text/x-javascript "access 1 month"
-</IfModule>
-
-EOF;
-
-		echo '<li><p id="network-htaccess-rules-description">';
 		printf(
-			/* translators: 1: File name (.htaccess or web.config), 2: File path. */
-			__( 'Add the following to your %1$s file in %2$s, <strong>replacing</strong> other calmPress rules:' ),
-			'<code>.htaccess</code>',
-			'<code>' . $home_path . '</code>'
+			'<p>%s</p>',
+			sprintf(
+				/* translators: %s: Link to the .htaccess settings page. */
+				esc_html__( 'After updating wp-config.php, continue to %s to update .htaccess.' ),
+				'<a href="' . esc_url( $htaccess_url ) . '">' . esc_html__( '.htaccess Settings' ) . '</a>'
+			)
 		);
-		echo '</p>';
-		if ( ! $subdomain_install && WP_CONTENT_DIR !== ABSPATH . 'wp-content' ) {
-			echo '<p><strong>' . __( 'Warning:' ) . ' ' . __( 'Subdirectory networks may not be fully compatible with custom wp-content directories.' ) . '</strong></p>';
-		}
-		?>
-			<p class="configuration-rules-label"><label for="network-htaccess-rules">
-				<?php
-				printf(
-					/* translators: %s: File name (wp-config.php, .htaccess or web.config). */
-					__( 'Network configuration rules for %s' ),
-					'<code>.htaccess</code>'
-				);
-				?>
-			</label></p>
-			<textarea id="network-htaccess-rules" class="code" readonly="readonly" cols="100" rows="<?php echo substr_count( $htaccess_file, "\n" ) + 1; ?>" aria-describedby="network-htaccess-rules-description"><?php echo esc_textarea( $htaccess_file ); ?></textarea>
-		</li>
-	</ol>
+		echo '</li>';
+	}
 
-		<?php
-	} // End Nginx/Apache code branches.
+	echo '</ol>';
 
-	if ( ! is_multisite() ) {
+	if ( ! is_multisite() && ! is_apache() ) {
 		?>
 		<p><?php _e( 'Once you complete these steps, your network is enabled and configured. You will have to log in again.' ); ?> <a href="<?php echo esc_url( wp_login_url() ); ?>"><?php _e( 'Log In' ); ?></a></p>
 		<?php

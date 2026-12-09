@@ -129,31 +129,41 @@ add_action( 'wp_privacy_personal_data_erased', '_wp_privacy_send_erasure_fulfill
  * calmPress related.
  */
 
-// Make sure the following actions are hooked only on front end admin pages.
 add_action(
-	'admin_head',
+	'admin_notices',
 	static function () {
-		// .htacees needs update nag.
-		add_action( 'admin_notices', '\calmpress\admin\Admin_Notices::htaccess_update_nag' );
+		// Show the notice when .htaccess needs to be updated.
+		\calmpress\admin\Admin_Notices::htaccess_update_nag();
 
 		// wp-config needs update nag.
-		add_action( 'admin_notices', '\calmpress\admin\Admin_Notices::wp_config_update_nag' );
+		\calmpress\admin\Admin_Notices::wp_config_update_nag();
 
 		// maintenance mode is active nag.
-		add_action( 'admin_notices', '\calmpress\admin\Admin_Notices::maintenance_mode_active_nag' );
+		\calmpress\admin\Admin_Notices::maintenance_mode_active_nag();
 
 		// reduce admin role nag.
-		add_action( 'admin_notices', '\calmpress\admin\Admin_Notices::suggest_reduce_admin_role' );
+		\calmpress\admin\Admin_Notices::suggest_reduce_admin_role();
 
 		// opcache miss rate.
-		add_action( 'admin_notices', '\calmpress\admin\Admin_Notices::opcache_miss_rate' );
+		\calmpress\admin\Admin_Notices::opcache_miss_rate();
 
 		// Installer email verification nag.
-		add_action( 'admin_notices', '\calmpress\admin\Admin_Notices::notify_installer_email_verification' );		
-		add_action( 'network_admin_notices', '\calmpress\admin\Admin_Notices::notify_installer_email_verification' );		
+		\calmpress\admin\Admin_Notices::notify_installer_email_verification();
 
 		// Webauthn management discovery after webauthn based authentication failed or aborted.
-		add_action( 'admin_notices', '\calmpress\admin\Admin_Notices::suggest_webauthn_management' );		
+		\calmpress\admin\Admin_Notices::suggest_webauthn_management();
+	}
+);
+
+// Network Admin notices for the installation's .htaccess and installer email.
+add_action(
+	'network_admin_notices',
+	static function () {
+		// Show the notice when .htaccess needs to be updated.
+		\calmpress\admin\Admin_Notices::htaccess_update_nag();
+
+		// Installer email verification nag.
+		\calmpress\admin\Admin_Notices::notify_installer_email_verification();
 	}
 );
 

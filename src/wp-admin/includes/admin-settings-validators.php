@@ -176,3 +176,40 @@ add_filter(
 	10,
 	2
 );
+
+/**
+ * Validate custom .htaccess rules saved by the standalone or network settings form.
+ *
+ * @since 1.0.0
+ *
+ * @param \WP_Error $errors  Settings validation errors.
+ * @param array     $options Submitted options and their values.
+ *
+ * @return \WP_Error Settings validation errors.
+ *
+ * @throws \UnexpectedValueException If the custom rules field is missing or is not a string.
+ */
+function validate_htaccess_settings( \WP_Error $errors, array $options ): \WP_Error {
+	if ( ! array_key_exists( 'htaccess_user_section', $options ) || ! is_string( $options['htaccess_user_section'] ) ) {
+		throw new \UnexpectedValueException( 'The .htaccess settings submission requires a string for htaccess_user_section.' );
+	}
+
+	$user_rules = $options['htaccess_user_section'];
+
+	// Reject lines that could be mistaken for section markers when reading .htaccess.
+	if ( preg_match( '/(*ANYCRLF)^\h*(# (?:BEGIN|END) (?:WordPress|User))\h*$/m', $user_rules, $matches ) ) {
+		$errors->add(
+			'htaccess_reserved_marker',
+			sprintf(
+				/* translators: %s: Reserved .htaccess section marker. */
+				__( 'The custom rules contain the reserved .htaccess section marker “%s”.' ),
+				$matches[1]
+			)
+		);
+	}
+
+	return $errors;
+}
+
+add_filter( 'check_input_errors_htaccess', __NAMESPACE__ . '\validate_htaccess_settings', 10, 2 );
+add_filter( 'check_network_input_errors_htaccess', __NAMESPACE__ . '\validate_htaccess_settings', 10, 2 );

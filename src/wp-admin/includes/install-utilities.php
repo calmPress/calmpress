@@ -8,6 +8,8 @@
 
 declare(strict_types=1);
 
+use calmpress\webservers\Htaccess;
+
 /**
  * Build installation cookie options with the supplied expiration,
  * this installation's admin path, and Secure, HttpOnly, and SameSite attributes.
@@ -28,77 +30,6 @@ function installation_cookie_options( int $expires ): array {
 		'httponly' => true,
 		'samesite' => 'Strict',
 	];
-}
-
-/**
- * Write an installation file through a temporary file, set permissions to 0644, and replace its destination.
- *
- * Failures include the reported filesystem error when available, with credentials removed from stream URLs.
- *
- * @since calmPress 1.0.0
- *
- * @param \calmpress\filesystem\Filesystem_Access $filesystem_access Access used to write and replace the file.
- * @param string                                  $file              Absolute destination path.
- * @param string                                  $contents          Contents to write.
- *
- * @return WP_Error Empty on success, or the failure preventing the update.
- */
-function write_installation_file( \calmpress\filesystem\Filesystem_Access $filesystem_access, string $file, string $contents ): WP_Error {
-	$temporary_file = dirname( $file ) . '/.calmpress-install-' . wp_generate_uuid4() . '.php';
-	$updated        = false;
-	$reported_error = '';
-
-	// Write a separate file so a failed write cannot damage the existing destination.
-	try {
-		$url           = $filesystem_access->stream_url_from_path( $file );
-		$temporary_url = $filesystem_access->stream_url_from_path( $temporary_file );
-		$context       = $filesystem_access->stream_context();
-
-		error_clear_last();
-		$written = @file_put_contents( $temporary_url, $contents, 0, $context );
-
-		if ( $written ) {
-			if ( $filesystem_access->change_permissions( $temporary_file, 0644 ) ) {
-
-				// Replace the destination after writing the contents and setting their permissions.
-				$updated = @rename( $temporary_url, $url, $context );
-			}
-		}
-
-		if ( ! $updated ) {
-
-			// Capture the failed operation's warning before cleanup can replace it.
-			$reported_error = error_get_last()['message'] ?? '';
-			@unlink( $temporary_url, $context );
-		}
-	} catch ( \Throwable $exception ) {
-		if ( '' === $reported_error ) {
-			$reported_error = $exception->getMessage();
-		}
-	}
-
-	if ( $updated ) {
-		return new WP_Error();
-	}
-
-	$message = sprintf(
-		/* translators: %s: Installation file name. */
-		__( '%s could not be written.' ),
-		basename( $file )
-	);
-
-	if ( '' !== $reported_error ) {
-
-		// FTP stream warnings can contain URLs with the account's username and password.
-		$reported_error = preg_replace( '~((?:ftp|sftp)://)[^/\s]*@~i', '$1', $reported_error );
-		$message       .= ' ' . sprintf(
-			/* translators: %s: Error reported by the filesystem operation. */
-			__( 'Reported error: %s' ),
-			$reported_error
-		);
-	}
-
-	return new WP_Error( 'installation_file_write_failed', $message );
 }
 
 /**
@@ -406,43 +337,6 @@ function installation_network_settings( string $install_type, string $domain, st
 }
 
 /**
- * Generate Apache rewrite rules for a subdirectory network.
- *
- * @since calmPress 1.0.0
- *
- * @param string $path      Network URL path, with leading and trailing slashes.
- * @param string $core_path Optional path to core files relative to the network path.
- *
- * @return string Apache rewrite rules.
- */
-function network_subdirectory_rewrite_rules( string $path, string $core_path = '' ): string {
-	// Include UTF-8 bytes so Apache can match localized site names in the decoded URL path.
-	$segment      = '[_0-9a-zA-Z\x80-\xFF-]+';
-	$asset_prefix = "{$segment}/";
-
-	if ( '' !== $core_path ) {
-		$asset_prefix = "(?:{$segment}/)?";
-	}
-
-	return <<<HTACCESS
-	RewriteEngine On
-	RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-	RewriteBase {$path}
-	RewriteRule ^index\.php$ - [L]
-	RewriteRule (^|/)\. - [F]
-	RewriteRule ^(?:{$segment}/)?wp-includes/.*\.php$ - [F]
-	RewriteRule ^(?:{$segment}/)?wp-content/.*\.php$ - [F]
-	RewriteRule ^({$segment}/)?wp-admin$ \$1wp-admin/ [R=301,L]
-	RewriteCond %{REQUEST_FILENAME} -f [OR]
-	RewriteCond %{REQUEST_FILENAME} -d
-	RewriteRule ^ - [L]
-	RewriteRule ^{$asset_prefix}(wp-(content|admin|includes).*) {$path}{$core_path}\$1 [L]
-	RewriteRule ^{$asset_prefix}(.*\.php)$ {$path}{$core_path}\$1 [L]
-	RewriteRule . {$path}index.php [L]
-	HTACCESS;
-}
-
-/**
  * Generate .htaccess contents for the selected installation type.
  *
  * @since calmPress 1.0.0
@@ -455,38 +349,19 @@ function network_subdirectory_rewrite_rules( string $path, string $core_path = '
  * @throws UnexpectedValueException If the installation type is unsupported.
  */
 function installation_htaccess_contents( string $install_type, string $path ): string {
-	if ( ! in_array( $install_type, [ 'standalone', 'network_subdirectory', 'network_subdomain' ], true ) ) {
-		throw new UnexpectedValueException( 'Unsupported installation type.' );
-	}
-
-	$htaccess_rewrite     = match ( $install_type ) {
-		'network_subdirectory' => network_subdirectory_rewrite_rules( $path ),
-		'network_subdomain'    => <<<HTACCESS
-	RewriteEngine On
-	RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-	RewriteBase /
-	RewriteRule ^index\.php$ - [L]
-	RewriteRule (^|/)\. - [F]
-	RewriteRule ^wp-includes/(.*)\.php$ - [F]
-	RewriteRule ^wp-content/(.*)\.php$ - [F]
-	RewriteCond %{REQUEST_FILENAME} !-f
-	RewriteCond %{REQUEST_FILENAME} !-d
-	RewriteRule . index.php [L]
-	HTACCESS,
-		default                => <<<HTACCESS
-	RewriteEngine On
-	RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
-	RewriteBase {$path}
-	RewriteRule ^index\.php$ - [L]
-	RewriteRule (^|/)\. - [F]
-	RewriteRule ^wp-includes/(.*)\.php$ - [F]
-	RewriteRule ^wp-content/(.*)\.php$ - [F]
+	$protection = Htaccess::rewrite_protection( $path, 'network_subdirectory' === $install_type );
+	$routing    = match ( $install_type ) {
+		'network_subdirectory' => Htaccess::network_subdirectory_rewrite_rules( $path ),
+		'network_subdomain'    => Htaccess::network_subdomain_rewrite_rules(),
+		'standalone'           => <<<HTACCESS
 	RewriteCond %{REQUEST_FILENAME} !-f
 	RewriteCond %{REQUEST_FILENAME} !-d
 	RewriteRule . {$path}index.php [L]
-	HTACCESS
+	HTACCESS,
+		default => throw new UnexpectedValueException( 'Unsupported installation type.' ),
 	};
 
-	return str_replace( '# REWRITE_PLACE_HOLDER', $htaccess_rewrite, file_get_contents( ABSPATH . 'wp-admin/.htaccess.sample' ) );
-}
+	$rules = Htaccess::generate_based_on_template( $protection, $routing );
 
+	return "# BEGIN WordPress\n" . $rules . "\n# END WordPress\n";
+}

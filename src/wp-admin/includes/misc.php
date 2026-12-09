@@ -6,6 +6,8 @@
  * @subpackage Administration
  */
 
+use calmpress\webservers\Htaccess;
+
 /**
  * Try to detect whether the server is running Apache with the mod_rewrite module loaded.
  *
@@ -71,12 +73,12 @@ function extract_marked_section( string $filename, string $marker, string $line_
 		return [];
 	}
 
-	$content    = str_replace( [ "\r\n", "\r" ], "\n", $content );
+	$file_lines = preg_split( "/\r\n|\n|\r/", $content );
 	$lines      = [];
 	$in_section = false;
 
 	// Keep all content lines, including comments and nested markers for other sections.
-	foreach ( explode( "\n", $content ) as $line ) {
+	foreach ( $file_lines as $line ) {
 
 		if ( str_contains( $line, $line_prefix . ' END ' . $marker ) ) {
 			$in_section = false;
@@ -243,24 +245,13 @@ function insert_with_markers( $file, $marker, $insertion, $line_prefix = '#', $c
 }
 
 /**
- * Updates the .htaccess file with the current rules if it is writable.
- * File will be locked during the modification
- *
- * Always writes to the file if it exists and is writable to ensure that we
- * blank out old rules.
+ * Save the current rewrite rules to .htaccess on a standalone Apache site.
  *
  * @since 1.5.0
- * @since calmPress 1.0.0 Locks rule generation and writing, skips writing without mod_rewrite, and handles marker file failures.
- *
- * @global WP_Rewrite $wp_rewrite WordPress rewrite component.
- * 
- * @param string $file. The path or url to the htaccess file.
  *
  * @return bool|null True on write success, false on failure. Null in multisite.
  */
 function save_mod_rewrite_rules() {
-	global $wp_rewrite;
-
 	if ( is_multisite() ) {
 		return null;
 	}
@@ -269,29 +260,13 @@ function save_mod_rewrite_rules() {
 		return false;
 	}
 
-	// Ensure get_home_path() is declared.
-	require_once ABSPATH . 'wp-admin/includes/file.php';
+	try {
+		Htaccess::update( new calmpress\filesystem\Local_Filesystem_Access() );
 
-	$home_path     = get_home_path();
-	$htaccess_file = $home_path . '.htaccess';
-
-	/*
-	 * If the file doesn't already exist check for write access to the directory
-	 * and whether we have some rules. Else check for write access to the file.
-	 */
-	if ( ! file_exists( $htaccess_file ) && is_writable( $home_path )
-		|| is_writable( $htaccess_file )
-	) {
-		$lock  = new \calmpress\filesystem\Path_Lock( $htaccess_file );
-		$rules = explode( "\n", $wp_rewrite->mod_rewrite_rules() );
-		try {
-			return insert_with_markers( $htaccess_file, 'WordPress', $rules );
-		} catch ( \calmpress\filesystem\Marker_File_Exception ) {
-			return false;
-		}
+		return true;
+	} catch ( calmpress\filesystem\Marker_File_Exception | calmpress\filesystem\File_Write_Exception ) {
+		return false;
 	}
-
-	return false;
 }
 
 /**

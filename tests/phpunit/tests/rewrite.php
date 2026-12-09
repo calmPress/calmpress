@@ -36,6 +36,20 @@ class Tests_Rewrite extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Include saved custom directives in the generated rules.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_mod_rewrite_rules_includes_saved_custom_rules(): void {
+		global $wp_rewrite;
+
+		$user_rules = 'RewriteRule ^old-page$ /new-page [R=301,L]';
+		update_option( 'htaccess_user_section', $user_rules );
+
+		$this->assertStringContainsString( $user_rules, $wp_rewrite->mod_rewrite_rules() );
+	}
+
+	/**
 	 * @ticket 16840
 	 */
 	public function test_add_rule() {

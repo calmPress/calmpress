@@ -8,10 +8,6 @@ php_value post_max_size 80M
 Require all denied
 </Files>
 
-<IfModule mod_rewrite.c>
-# REWRITE_PLACE_HOLDER
-</IfModule>
-
 <IfModule mod_deflate.c>
 AddOutputFilterByType DEFLATE application/javascript
 AddOutputFilterByType DEFLATE application/x-javascript
@@ -37,4 +33,15 @@ ExpiresByType application/javascript "access 1 month"
 ExpiresByType text/x-javascript "access 1 month"
 </IfModule>
 
+<IfModule mod_rewrite.c>
+# PROTECTION_PLACE_HOLDER
+</IfModule>
+
+# BEGIN User
+# END User
+
+<IfModule mod_rewrite.c>
+RewriteRule ^index\.php$ - [L]
+# ROUTING_PLACE_HOLDER
+</IfModule>
 # END WordPress
