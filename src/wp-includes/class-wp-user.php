@@ -1520,6 +1520,8 @@ class WP_User implements \calmpress\avatar\Has_Avatar {
 	 * @since 5.3.0 Formalized the existing and already documented `...$args` parameter
 	 *              by adding it to the function signature.
 	 *
+	 * @since calmPress 1.0.0 Applies session freshness checks to super admins.
+	 *
 	 * @see map_meta_cap()
 	 *
 	 * @param string $cap     Capability name.
@@ -1537,6 +1539,25 @@ class WP_User implements \calmpress\avatar\Has_Avatar {
 			if ( in_array( 'do_not_allow', $caps, true ) ) {
 				return false;
 			}
+
+			// Apply calmPress session checks before granting the current super admin's capabilities.
+			if ( $this->ID === get_current_user_id() ) {
+				$granted_caps = array_fill_keys( $caps, true );
+				$check_args   = array_merge( [ $cap, $this->ID ], $args );
+
+				// Honor removal of the default session freshness filter.
+				if ( false !== has_filter( 'user_has_cap', 'wp_maybe_cap_requires_fresh_session' ) ) {
+					$granted_caps = wp_maybe_cap_requires_fresh_session( $granted_caps, $caps, $check_args, $this );
+				}
+
+				// This filter is registered temporarily while checking access to the current admin page.
+				if ( false !== has_filter( 'user_has_cap', 'maybe_add_reauthentication' ) ) {
+					maybe_add_reauthentication( $granted_caps, $caps, $check_args, $this );
+				}
+
+				return count( $granted_caps ) === count( array_unique( $caps ) );
+			}
+
 			return true;
 		}
 
