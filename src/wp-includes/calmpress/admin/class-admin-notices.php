@@ -65,19 +65,24 @@ class Admin_Notices {
 	 * the User section of the wp-config.php file is not the same as the one
 	 * calculated in code.
 	 *
-	 * The notice is not displayed on multisite setup.
-	 *
 	 * @since 1.0.0
 	 */
 	public static function wp_config_update_nag() {
 
-		$nag = false;
+		$nag        = false;
+		$can_manage = is_multisite() ? current_user_can( 'manage_network_options' ) : is_super_admin();
 
-		if ( ! is_multisite() && is_super_admin() ) {
+		if ( $can_manage ) {
 			$wp_config = \calmpress\wp_config\wp_config::current_wp_config();
 
+			$settings  = is_multisite() ? get_site_option( 'wp_config_user_section' ) : get_option( 'wp_config_user_section', '' );
+
+			if ( false === $settings ) {
+				return;
+			}
+
 			try {
-				$nag = ! $wp_config->user_section_matches( get_option( 'wp_config_user_section', '' ) );
+				$nag = ! $wp_config->user_section_matches( $settings );
 			} catch ( \calmpress\filesystem\Marker_File_Exception ) {
 				// The configuration settings screen reports invalid User markers.
 				return;
@@ -92,12 +97,14 @@ class Admin_Notices {
 				'<code>User</code>'
 			);
 			$screen = get_current_screen();
-			if ( $screen && ( 'options-wp-config' !== $screen->id ) ) {
+
+			if ( $screen && ! in_array( $screen->id, [ 'options-wp-config', 'options-wp-config-network' ], true ) ) {
+				$url = is_multisite() ? network_admin_url( 'options-wp-config.php' ) : admin_url( 'options-wp-config.php' );
 				$msg .= '<br>' . sprintf(
 					/* translators: 1: The file name, 2: The URL of the permalink setting page */
 					esc_html__( 'You can fix the %1$s file by going to the %2$swp-config.php settings page%3$s and update the file from there.' ),
 					'<code>wp-config.php</code>',
-					'<a href="' . esc_url( admin_url( 'options-wp-config.php' ) ) . '">',
+					'<a href="' . esc_url( $url ) . '">',
 					'</a>'
 				);
 			}

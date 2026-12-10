@@ -308,7 +308,12 @@ class WP_Test_Wp_Config extends WP_UnitTestCase {
 	public function test_wp_config_settings_filter_rejects_invalid_php(): void {
 		require_once ABSPATH . 'wp-admin/includes/admin-settings-validators.php';
 
-		$errors = apply_filters( 'check_input_errors_wp-config', new WP_Error(), [ 'wp_config_user_section' => "define('LIMIT', 08);" ] );
-		$this->assertSame( 'wp_config_invalid_settings', $errors->get_error_code() );
+		$settings = [ 'wp_config_user_section' => "define('LIMIT', 08);" ];
+
+		foreach ( [ 'check_input_errors_wp-config', 'check_network_input_errors_wp-config' ] as $filter ) {
+			$errors = apply_filters( $filter, new WP_Error(), $settings );
+
+			$this->assertSame( 'wp_config_invalid_settings', $errors->get_error_code() );
+		}
 	}
 }

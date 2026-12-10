@@ -131,6 +131,7 @@ if ( is_apache() && is_super_admin() ) {
 	$submenu['settings.php'][8] = [ __( '.htaccess' ), 'manage_network_options', 'options-htaccess.php' ];
 }
 
+$submenu['settings.php'][9]  = [ __( 'wp-config.php' ), 'manage_network_options', 'options-wp-config.php' ];
 $submenu['settings.php'][7]  = array( __( 'Identity' ), 'manage_network_options', 'identity.php' );
 $submenu['settings.php'][15] = array( __( 'Email Delivery' ), 'manage_network_options', 'options-email.php' );
 $submenu['settings.php'][20] = array( __( 'Notifications' ), 'manage_network_options', 'options-notifications.php' );

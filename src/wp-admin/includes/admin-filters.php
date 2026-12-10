@@ -155,12 +155,15 @@ add_action(
 	}
 );
 
-// Network Admin notices for the installation's .htaccess and installer email.
+// Network Admin notices for installation configuration and installer email.
 add_action(
 	'network_admin_notices',
 	static function () {
 		// Show the notice when .htaccess needs to be updated.
 		\calmpress\admin\Admin_Notices::htaccess_update_nag();
+
+		// Show the notice when wp-config.php needs to be updated.
+		\calmpress\admin\Admin_Notices::wp_config_update_nag();
 
 		// Installer email verification nag.
 		\calmpress\admin\Admin_Notices::notify_installer_email_verification();

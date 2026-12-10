@@ -241,3 +241,4 @@ function validate_wp_config_settings( \WP_Error $errors, array $options ): \WP_E
 }
 
 add_filter( 'check_input_errors_wp-config', __NAMESPACE__ . '\validate_wp_config_settings', 10, 2 );
+add_filter( 'check_network_input_errors_wp-config', __NAMESPACE__ . '\validate_wp_config_settings', 10, 2 );
