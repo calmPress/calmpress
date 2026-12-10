@@ -76,8 +76,11 @@ class Admin_Notices {
 		if ( ! is_multisite() && is_super_admin() ) {
 			$wp_config = \calmpress\wp_config\wp_config::current_wp_config();
 
-			if ( ! $wp_config->user_section_matches( get_option( 'wp_config_user_section', '' ) ) ) {
-				$nag = true;
+			try {
+				$nag = ! $wp_config->user_section_matches( get_option( 'wp_config_user_section', '' ) );
+			} catch ( \calmpress\filesystem\Marker_File_Exception ) {
+				// The configuration settings screen reports invalid User markers.
+				return;
 			}
 		}
 

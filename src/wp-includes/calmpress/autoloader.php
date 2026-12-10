@@ -33,6 +33,7 @@ const MAP = [
 	'calmpress\post_authors\Taxonomy_Based_Post_Author' => __DIR__ . '/post_authors/class-taxonomy-based-post-author.php',
 	'calmpress\admin\Admin_Notices'                     => __DIR__ . '/admin/class-admin-notices.php',
 	'calmpress\admin\Admin_Notices_Handler'             => __DIR__ . '/admin/class-admin-notices-handler.php',
+	'calmpress\admin\Configuration_File_Update_Form'    => __DIR__ . '/admin/class-configuration-file-update-form.php',
 	'calmpress\webservers\Htaccess'                     => __DIR__ . '/webservers/class-htaccess.php',
 	'calmpress\identity\Site_Icon'                      => __DIR__ . '/identity/class-site-icon.php',
 	'calmpress\identity\Logo'                           => __DIR__ . '/identity/class-logo.php',

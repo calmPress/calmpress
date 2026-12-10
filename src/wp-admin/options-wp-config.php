@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace calmpress\admin\wp_config;
 
+use calmpress\admin\Configuration_File_Update_Form;
+use calmpress\filesystem\Marker_File_Exception;
+
 /** WordPress Administration Bootstrap */
 require_once dirname( __FILE__ ) . '/admin.php';
 
@@ -30,23 +33,45 @@ add_settings_section(
 	'wp-config'
 );
 
+$wp_config       = \calmpress\wp_config\wp_config::current_wp_config();
+$settings        = get_option( 'wp_config_user_section', '' );
+$settings_errors = get_settings_errors( 'wp-config' );
+$update_required = false;
+
+$editor_settings = $settings;
+
+if ( $settings_errors ) {
+	$failed_submission_key = get_current_user_id() . '_save_failure_wp-config';
+	$failed_submission     = get_transient( $failed_submission_key );
+
+	if ( is_string( $failed_submission['wp_config_user_section'] ?? null ) ) {
+		$editor_settings = $failed_submission['wp_config_user_section'];
+		delete_transient( $failed_submission_key );
+	}
+}
+
 add_settings_field(
 	'calm-wp-config-user-section-code',
 	__( 'Code' ),
 	__NAMESPACE__ . '\code_input',
 	'wp-config',
 	'calm-wp-config-user-section',
-	[ 'label_for' => 'calm-wp-config-user-section-code' ]
+	[
+		'label_for' => 'calm-wp-config-user-section-code',
+		'code'      => $editor_settings,
+	]
 );
 
 /**
  * Output the textarea in which the user code can be edited.
  *
  * @since 1.0.0
+ *
+ * @param array $args Field arguments containing the code to display.
  */
-function code_input() {
+function code_input( array $args ): void {
 	?>
-	<textarea class="large-text" name="wp_config_user_section" id="calm-wp-config-user-section-code" rows="6"><?php echo esc_textarea( get_option( 'wp_config_user_section' ) ); ?></textarea>
+	<textarea class="large-text" name="wp_config_user_section" id="calm-wp-config-user-section-code" rows="6"><?php echo esc_textarea( $args['code'] ); ?></textarea>
 	<p class="description">
 		<?php
 		printf(
@@ -71,188 +96,89 @@ function code_input() {
 	<?php
 }
 
-/**
- * An handler for when saving the rules in to the wp-config.php file fails. Responsible
- * to give the user a proper notification.
- *
- * @since 1.0.0
- *
- * @param \Exception $exception The exception containing iformation about the cause.
- */
-function save_fail_notice( \Exception $exception ) {
-	// Add admin notice that will report the error to the user.
-	$message = $exception->getMessage();
-	if ( $exception instanceof \calmpress\filesystem\Marker_File_Exception ) {
-		$message = $exception->to_wp_error()->get_error_message();
+if ( ! $settings_errors ) {
+	if ( \calmpress\wp_config\wp_config::user_settings_are_valid( $settings ) ) {
+		try {
+			$update_required = ! $wp_config->user_section_matches( $settings );
+		} catch ( Marker_File_Exception $error ) {
+			Configuration_File_Update_Form::file_update_failed( 'wp-config.php', $error->to_wp_error()->get_error_message() );
+		}
+	} else {
+		Configuration_File_Update_Form::file_update_failed( 'wp-config.php', __( 'The wp-config.php User settings contain an invalid line.' ) );
 	}
-	add_action(
-		'admin_notices',
-		function () use ( $message ) {
-			?>
-			<div class="notice notice-error">
-				<p>
-				<?php
-				printf(
-					/* translators: 1: Name the wp-config.php file 2: The exception error message in blockquote */
-					esc_html__( 'Failed updating the %1$s file. %2$s' ),
-					'<code>wp-config.php</code>',
-					'<br><blockquote>' . esc_html( $message ) . '</blockquote>'
-				);
-				?>
-				</p>
-			</div>
-			<?php
-		},
-		9,
-		1
-	);
 }
 
-/**
- * Reports validation problems with connection credentials.
- *
- * @since 1.0.0
- *
- * @param \WP_Error $errors Credential validation errors.
- */
-function validation_error_notice( \WP_Error $errors ) {
-	// Add admin notice that will report the error to the user.
-	add_action(
-		'admin_notices',
-		function () use ( $errors ) {
-			?>
-			<div class="notice notice-error">
-				<p>
-				<?php
-				esc_html_e( 'The connection credentials have the following problems:' );
-				foreach ( $errors->get_error_messages() as $error ) {
-					echo '<br />' . esc_html( $error );
-				}
-				?>
-				</p>
-			</div>
-			<?php
-		},
-		9,
-		1
-	);
-}
+$saved                    = false;
+$credential_initial_state = null;
+$manual_contents          = null;
 
-$wp_config       = \calmpress\wp_config\wp_config::current_wp_config();
-$update_required = false;
+if ( $update_required ) {
+	if ( 'POST' === $_SERVER['REQUEST_METHOD'] ) {
+		check_admin_referer( 'calm_wp_config_ftp', 'calm_wp_config_ftp_nonce' );
 
-/*
- * Get the errors identified by options.php when updating the option. When there are no errors
- * (array is empty) it indicates no save was done, probably the user navigated to the page from
- * somewhere else.
- * When there is one error with type of 'success' it indicates the option was saved.
- */
-$error_messages = get_settings_errors();
-if ( ( 1 === count( $error_messages ) ) && ( 'success' === $error_messages[0]['type'] ) ) {
-	// If there was a successful save, check if the setting passes sanitization and if not
-	// do not save it.
-	$setting   = get_option( 'wp_config_user_section' );
-	$sanitized = \calmpress\wp_config\wp_config::sanitize_user_setting( $setting );
-	if ( $sanitized !== $setting ) {
-		add_action(
-			'admin_notices',
-			static function () {
-				?>
-				<div class='notice notice-error is-dismissible'>
-					<p>
-					<?php
-					printf(
-						/* translators: %s: The wp-config.php file name */
-						esc_html__( 'Some lines did not pass sanitization. Settings must pass sanitization for the %s file to be updated.' ),
-						'<code>wp-config.php</code>'
-					);
-					?>
-					</p>
-				</div>
-				<?php
+		$credential_initial_state = wp_unslash( $_POST );
+		$saved = Configuration_File_Update_Form::save_with_credentials(
+			$wp_config->filename(),
+			$credential_initial_state,
+			static function ( \calmpress\filesystem\Filesystem_Access $access ) use ( $wp_config, $settings ): void {
+				$wp_config->save_user_section_to_file( $settings, $access );
 			}
 		);
 	} else {
-		$update_required = true;
-	}
-}
-
-if ( empty( $errors ) ) {
-	if ( ! $wp_config->user_section_matches( get_option( 'wp_config_user_section', '' ) ) ) {
-		$update_required = true;
-	}
-}
-
-$writable = wp_is_writable( $wp_config->filename() );
-$saved    = false;
-$credential_initial_state = [];
-
-if ( $update_required ) {
-
-	$creds = null;
-	if ( $writable ) {
-		$creds = new \calmpress\filesystem\Local_Filesystem_Access();
-	} elseif ( isset( $_POST['calm_wp_config_ftp_nonce'] )
-		&& wp_verify_nonce( wp_unslash( $_POST['calm_wp_config_ftp_nonce'] ), 'calm_wp_config_ftp' )
-		) {
-		$credential_initial_state = wp_unslash( $_POST );
-
-		$connection_credentials = \calmpress\filesystem\Filesystem_Access_Over_FTP_Or_SFTP::writable_directory_access( $credential_initial_state, dirname( $wp_config->filename() ) );
-
-		if ( is_wp_error( $connection_credentials ) ) {
-			validation_error_notice( $connection_credentials );
-		} else {
-			$creds = $connection_credentials;
+		try {
+			$wp_config->save_user_section_to_file( $settings, new \calmpress\filesystem\Local_Filesystem_Access() );
+			$saved = true;
+		} catch ( \RuntimeException ) {
+			$saved = false;
 		}
-	} else {
+	}
+
+	if ( ! $saved ) {
+		try {
+			$manual_contents = $wp_config->expected_file_content( $settings );
+		} catch ( \calmpress\filesystem\Marker_File_Exception $error ) {
+			if ( null === $credential_initial_state ) {
+				Configuration_File_Update_Form::file_update_failed( 'wp-config.php', $error->to_wp_error()->get_error_message() );
+			}
+		}
+	}
+
+	if ( null !== $manual_contents && null === $credential_initial_state ) {
 		add_action(
 			'admin_notices',
 			static function () {
-				?>
-				<div class='notice notice-error is-dismissible'>
-					<p>
-					<?php
-					printf(
+				wp_admin_notice(
+					sprintf(
 						/* translators: 1: The wp-config.php file name, 2: Opening link to connection credentials form, 3: Closing link. */
-						esc_html__( '%1$s is not writable. Please provide %2$sFTP or SFTP credentials%3$s to perform the file update.' ),
+						esc_html__( 'Could not update %1$s. Please provide %2$sFTP or SFTP credentials%3$s to update the file.' ),
 						'<code>wp-config.php</code>',
 						'<a href="#connection-credentials">',
 						'</a>'
-					);
-					?>
-					</p>
-				</div>
-				<?php
+					),
+					[
+						'type'        => 'error',
+						'dismissible' => true,
+					]
+				);
 			}
 		);
-	}
-
-	if ( null !== $creds ) {
-		try {
-			$wp_config->save_user_section_to_file( get_option( 'wp_config_user_section' ), $creds );
-			$saved = true;
-		} catch ( \Exception $exception ) {
-			save_fail_notice( $exception );
-		}
 	}
 
 	if ( $saved ) {
 		add_action(
 			'admin_notices',
 			static function () {
-				?>
-				<div class='updated notice is-dismissible'>
-					<p>
-					<?php
-					printf(
+				wp_admin_notice(
+					sprintf(
 						/* translators: 1: The wp-config.php file name */
 						esc_html__( 'The %1$s file was updated.' ),
 						'<code>wp-config.php</code>'
-					);
-					?>
-					</p>
-				</div>
-				<?php
+					),
+					[
+						'type'        => 'success',
+						'dismissible' => true,
+					]
+				);
 			}
 		);
 	}
@@ -271,34 +197,17 @@ require ABSPATH . 'wp-admin/admin-header.php';
 		?>
 	</form>
 	<?php
-	if ( ! $saved && ! $writable && $update_required ) {
-		?>
-		<p>
-			<?php
-			printf(
-				/* translators: 1: wp-config.php */
-				esc_html__( 'If your %1$s file was writable, we could update it, but it isn&#8217;t (which is a good thing!)' ),
-				'<code>wp-config.php</code>'
-			);
-			?>
-		</p>
-		<h2 id="connection-credentials"><?php esc_html_e( 'Connection credentials' ); ?></h2>
-		<p><?php esc_html_e( 'Supply FTP or SFTP credentials to save the file, or update it with the content below.' ); ?></p>
-		<?php
-		echo \calmpress\filesystem\Filesystem_Access_Over_FTP_Or_SFTP::form( $credential_initial_state, 'calm_wp_config_ftp', __( 'Update wp-config.php' ), '' );
-		?>
-		<h2><?php esc_html_e( 'wp-config.php content to save' ); ?></h2>
-		<p>
-			<?php
-			printf(
-				/* translators: 1: path to the wp-config.php file */
-				esc_html__( 'The file that should be updated is %1$s' ),
-				esc_html( $wp_config->filename() )
-			);
-			?>
-		</p>
-		<p><textarea rows="6" class="large-text readonly" onclick="this.focus();this.select()" name="code" id="code" readonly="readonly"><?php echo esc_textarea( $wp_config->expected_file_content( get_option( 'wp_config_user_section' ) ) ); ?></textarea></p>
-		<?php
+	if ( $update_required && ! $saved ) {
+		$form_title = __( 'Update wp-config.php' );
+		Configuration_File_Update_Form::print_html(
+			esc_html( $form_title ),
+			esc_html__( 'Supply FTP or SFTP credentials to update wp-config.php.' ),
+			$wp_config->filename(),
+			$credential_initial_state ?? [],
+			'calm_wp_config_ftp',
+			$form_title,
+			$manual_contents
+		);
 	}
 	?>
 </div>

@@ -213,3 +213,31 @@ function validate_htaccess_settings( \WP_Error $errors, array $options ): \WP_Er
 
 add_filter( 'check_input_errors_htaccess', __NAMESPACE__ . '\validate_htaccess_settings', 10, 2 );
 add_filter( 'check_network_input_errors_htaccess', __NAMESPACE__ . '\validate_htaccess_settings', 10, 2 );
+
+/**
+ * Validate the wp-config.php User settings before saving them.
+ *
+ * @since 1.0.0
+ *
+ * @param \WP_Error $errors  Settings validation errors.
+ * @param array     $options Submitted options and their values.
+ *
+ * @return \WP_Error Settings validation errors.
+ *
+ * @throws \UnexpectedValueException If the settings field is missing or is not a string.
+ */
+function validate_wp_config_settings( \WP_Error $errors, array $options ): \WP_Error {
+	// Check that the submission contains the field in the format the form sends.
+	if ( ! isset( $options['wp_config_user_section'] ) || ! is_string( $options['wp_config_user_section'] ) ) {
+		throw new \UnexpectedValueException( 'The wp-config.php settings submission requires a string for wp_config_user_section.' );
+	}
+
+	// Check the submitted directives before the Settings API saves the option.
+	if ( ! \calmpress\wp_config\wp_config::user_settings_are_valid( $options['wp_config_user_section'] ) ) {
+		$errors->add( 'wp_config_invalid_settings', __( 'The wp-config.php User settings contain an invalid line.' ) );
+	}
+
+	return $errors;
+}
+
+add_filter( 'check_input_errors_wp-config', __NAMESPACE__ . '\validate_wp_config_settings', 10, 2 );

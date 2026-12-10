@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace calmpress\admin\network\htaccess;
 
+use calmpress\admin\Configuration_File_Update_Form;
 use calmpress\webservers\Htaccess;
 
 /** WordPress Administration Bootstrap */
@@ -74,99 +75,16 @@ function rules_input( string $user_rules ) {
 	<?php
 }
 
-/**
- * An handler for when saving the rules in to the .htaccess file fails. Responsible
- * to give the user a proper notification.
- *
- * @since 1.0.0
- *
- * @param string|null $message Failure reason, or null to use the last PHP error.
- */
-function save_fail_notice( ?string $message = null ) {
-	$message ??= \calmpress\utils\last_error_message();
-	if ( '' === trim( $message ) ) {
-		$message = __( 'The server did not report a reason for the failure.' );
-	}
-
-	// Add admin notice that will report the error to the user.
-	add_action(
-		'all_admin_notices',
-		static function () use ( $message ) {
-			?>
-			<div class="notice notice-error">
-				<p>
-				<?php
-				printf(
-				/* translators: 1: Name of the .htaccess file, 2: Failure reason. */
-					esc_html__( 'Failed updating the %1$s file. %2$s' ),
-					'<code>.htaccess</code>',
-					'<br><blockquote>' . esc_html( $message ) . '</blockquote>'
-				);
-				?>
-				</p>
-			</div>
-			<?php
-		},
-		9,
-		1
-	);
-}
-
-/**
- * Reports validation problems with connection credentials.
- *
- * @since 1.0.0
- *
- * @param \WP_Error $errors Credential validation errors.
- */
-function validation_error_notice( \WP_Error $errors ) {
-	// Add admin notice that will report the error to the user.
-	add_action(
-		'all_admin_notices',
-		function () use ( $errors ) {
-			?>
-			<div class="notice notice-error">
-				<p>
-				<?php
-				esc_html_e( 'The connection credentials have the following problems:' );
-				foreach ( $errors->get_error_messages() as $error ) {
-					echo '<br />' . esc_html( $error );
-				}
-				?>
-				</p>
-			</div>
-			<?php
-		},
-		9,
-		1
-	);
-}
-
 $wordpress_preview     = '';
-$wordpress_credentials = [];
+$wordpress_credentials = null;
 $htaccess_saved        = false;
 
 if ( $update_required ) {
-	if ( isset( $_POST['calm_htaccess_wordpress_ftp_nonce'] ) ) {
+	if ( 'POST' === $_SERVER['REQUEST_METHOD'] ) {
 		check_admin_referer( 'calm_htaccess_wordpress_ftp', 'calm_htaccess_wordpress_ftp_nonce' );
 
 		$wordpress_credentials = wp_unslash( $_POST );
-
-		try {
-			$access = \calmpress\filesystem\Filesystem_Access_Over_FTP_Or_SFTP::writable_directory_access( $wordpress_credentials, ABSPATH );
-
-			if ( is_wp_error( $access ) ) {
-				validation_error_notice( $access );
-			} else {
-				Htaccess::update( $access );
-				$htaccess_saved = true;
-			}
-		} catch ( \calmpress\filesystem\Marker_File_Exception | \calmpress\filesystem\Filesystem_Access_Exception $error ) {
-			save_fail_notice( $error->to_wp_error()->get_error_message() );
-		} catch ( \RuntimeException $error ) {
-			$failure = new \calmpress\filesystem\File_Write_Exception( $file_path, \calmpress\filesystem\File_Write_Exception::WRITE_FAILED, $error->getMessage() );
-			save_fail_notice( $failure->getMessage() );
-		}
+		$htaccess_saved         = Configuration_File_Update_Form::save_with_credentials( $file_path, $wordpress_credentials, Htaccess::update(...) );
 	} else {
 		try {
 			Htaccess::update( new \calmpress\filesystem\Local_Filesystem_Access() );
@@ -183,24 +101,6 @@ if ( $update_required ) {
 	}
 }
 
-if ( $update_required ) {
-	wp_enqueue_script( 'clipboard' );
-	wp_add_inline_script(
-		'clipboard',
-		"new ClipboardJS( '.calm-htaccess-copy', {
-			target: function ( button ) {
-				const rules = document.querySelector( button.dataset.clipboardTarget );
-				rules.focus();
-				return rules;
-			}
-		} ).on( 'success', function ( event ) {
-			const status = event.trigger.nextElementSibling;
-			status.textContent = status.dataset.copied;
-			event.clearSelection();
-		} );"
-	);
-}
-
 require ABSPATH . 'wp-admin/admin-header.php';
 
 ?>
@@ -215,16 +115,18 @@ require ABSPATH . 'wp-admin/admin-header.php';
 	?>
 	<?php settings_errors(); ?>
 	<?php if ( $update_required ) { ?>
-		<h2><?php esc_html_e( 'Configuration update' ); ?></h2>
-		<p><?php esc_html_e( 'Supply FTP or SFTP credentials to update .htaccess.' ); ?></p>
-		<?php echo \calmpress\filesystem\Filesystem_Access_Over_FTP_Or_SFTP::form( $wordpress_credentials, 'calm_htaccess_wordpress_ftp', __( 'Update .htaccess' ), '' ); ?>
-		<h3 id="calm-htaccess-rules-heading"><?php esc_html_e( '.htaccess rules to apply' ); ?></h3>
-		<p><?php esc_html_e( 'To update the file manually, replace its contents with the rules below.' ); ?></p>
-		<p><textarea id="calm-htaccess-rules" aria-labelledby="calm-htaccess-rules-heading" rows="8" class="large-text readonly" onclick="this.select()" readonly="readonly"><?php echo esc_textarea( $wordpress_preview ); ?></textarea></p>
-		<p>
-			<button type="button" class="button calm-htaccess-copy" data-clipboard-target="#calm-htaccess-rules"><?php esc_html_e( 'Copy rules' ); ?></button>
-			<span role="status" data-copied="<?php esc_attr_e( 'Copied!' ); ?>"></span>
-		</p>
+		<?php
+		$form_title = __( 'Update .htaccess' );
+		Configuration_File_Update_Form::print_html(
+			esc_html( $form_title ),
+			esc_html__( 'Supply FTP or SFTP credentials to update .htaccess.' ),
+			$file_path,
+			$wordpress_credentials ?? [],
+			'calm_htaccess_wordpress_ftp',
+			$form_title,
+			$wordpress_preview
+		);
+		?>
 	<?php } else { ?>
 		<form method="post" action="<?php echo esc_url( $options_url ); ?>" novalidate="novalidate">
 			<?php
