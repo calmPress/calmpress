@@ -2383,6 +2383,75 @@ class Tests_User_Capabilities extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Require a fresh super-admin session to manage network settings.
+	 *
+	 * @group ms-required
+	 * @since calmPress 1.0.0
+	 */
+	public function test_network_options_require_a_fresh_super_admin_session(): void {
+		global $current_screen, $wp_scripts;
+
+		$user_id          = self::$super_admin->ID;
+		$sessions         = WP_Session_Tokens::get_instance( $user_id );
+		$expiration       = time() + HOUR_IN_SECONDS;
+		$token            = $sessions->create( $expiration );
+		$original_cookie  = $_COOKIE[ LOGGED_IN_COOKIE ] ?? null;
+		$original_method  = $_SERVER['REQUEST_METHOD'] ?? null;
+		$original_user    = get_current_user_id();
+		$original_screen  = $current_screen;
+		$original_scripts = $wp_scripts;
+
+		wp_set_current_user( $user_id );
+		$_COOKIE[ LOGGED_IN_COOKIE ] = wp_generate_auth_cookie( $user_id, $expiration, 'logged_in', $token );
+
+		try {
+			$_SERVER['REQUEST_METHOD'] = 'GET';
+			set_current_screen( 'settings-network' );
+			$wp_scripts = new WP_Scripts();
+			add_filter( 'user_has_cap', 'maybe_add_reauthentication', 1, 4 );
+
+			$this->assertTrue( current_user_can( 'manage_network_options' ) );
+			$this->assertTrue( wp_script_is( 'calm-reauth', 'enqueued' ) );
+
+			remove_filter( 'user_has_cap', 'maybe_add_reauthentication', 1 );
+
+			$session = $sessions->get( $token );
+			$session['last_authentication'] = time() - SESSION_FRESHNESS_TIME - 1;
+			$sessions->update( $token, $session );
+
+			$_SERVER['REQUEST_METHOD'] = 'POST';
+
+			$heartbeat = \calmpress\utils\heartbeat_check_session_freshness( [], [ 'reauth_capabilities' => [ 'manage_network_options' ] ], 'settings-network' );
+			$this->assertFalse( wp_auth_check( $heartbeat )['wp-auth-check'] );
+			$this->assertFalse( current_user_can( 'manage_network_options' ) );
+
+			$session['last_authentication'] = time();
+			$sessions->update( $token, $session );
+
+			$this->assertTrue( current_user_can( 'manage_network_options' ) );
+		} finally {
+			remove_filter( 'user_has_cap', 'maybe_add_reauthentication', 1 );
+			$wp_scripts     = $original_scripts;
+			$current_screen = $original_screen;
+			wp_dequeue_style( 'wp-auth-check' );
+			$sessions->destroy( $token );
+			wp_set_current_user( $original_user );
+
+			if ( null === $original_cookie ) {
+				unset( $_COOKIE[ LOGGED_IN_COOKIE ] );
+			} else {
+				$_COOKIE[ LOGGED_IN_COOKIE ] = $original_cookie;
+			}
+
+			if ( null === $original_method ) {
+				unset( $_SERVER['REQUEST_METHOD'] );
+			} else {
+				$_SERVER['REQUEST_METHOD'] = $original_method;
+			}
+		}
+	}
+
+	/**
 	 * Tests that a super admin's mocked site role limits effective capabilities.
 	 *
 	 * @group ms-required
