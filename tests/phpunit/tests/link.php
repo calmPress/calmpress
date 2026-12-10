@@ -58,6 +58,24 @@ class Tests_Link extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Verify that post permalinks substitute the category and post slugs.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_get_permalink_uses_category_and_post_slugs(): void {
+		$this->set_permalink_structure( '/%category%/%postname%/' );
+		$category = self::factory()->category->create( [ 'slug' => 'news' ] );
+		$post_id  = self::factory()->post->create(
+			[
+				'post_name'     => 'updates',
+				'post_category' => [ $category ],
+			]
+		);
+
+		$this->assertSame( home_url( '/news/updates/' ), get_permalink( $post_id ) );
+	}
+
+	/**
 	 * @ticket 30910
 	 */
 	public function test_get_permalink_should_not_reveal_post_name_for_post_with_post_status_future() {

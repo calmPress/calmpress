@@ -177,7 +177,6 @@ function get_permalink( $post = 0, $leavename = false ) {
 		'%second%',
 		$leavename ? '' : '%postname%',
 		'%category%',
-		'%author%',
 		$leavename ? '' : '%pagename%',
 	);
 
@@ -250,12 +249,6 @@ function get_permalink( $post = 0, $leavename = false ) {
 			}
 		}
 
-		$author = '';
-		if ( str_contains( $permalink, '%author%' ) ) {
-			$authordata = get_userdata( $post->post_author );
-			$author     = $authordata->user_nicename;
-		}
-
 		/*
 		 * This is not an API call because the permalink is based on the stored post_date value,
 		 * which should be parsed as local time regardless of the default PHP timezone.
@@ -271,7 +264,6 @@ function get_permalink( $post = 0, $leavename = false ) {
 			$date[5],
 			$post->post_name,
 			$category,
-			$author,
 			$post->post_name,
 		);
 

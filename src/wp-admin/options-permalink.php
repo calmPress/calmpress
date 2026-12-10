@@ -6,6 +6,8 @@
  * @subpackage Administration
  */
 
+use calmpress\webservers\Htaccess;
+
 /** WordPress Administration Bootstrap */
 require_once __DIR__ . '/admin.php';
 
@@ -103,7 +105,11 @@ if ( is_nginx() ) {
 		$writable = true;
 	} else {
 		$writable                 = false;
-		$htaccess_update_required = ! marker_section_matches( $home_path . '.htaccess', 'WordPress', $wp_rewrite->mod_rewrite_rules() );
+
+		$file_path      = $home_path . '.htaccess';
+		$expected_rules = Htaccess::expected_wordpress_block();
+
+		$htaccess_update_required = ! marker_section_matches( $file_path, 'WordPress', $expected_rules );
 	}
 }
 
@@ -205,8 +211,6 @@ $available_tags = array(
 	'postname' => __( '%s (The sanitized post title (slug).)' ),
 	/* translators: %s: Permalink structure tag. */
 	'category' => __( '%s (Category slug. Nested sub-categories appear as nested directories in the URL.)' ),
-	/* translators: %s: Permalink structure tag. */
-	'author'   => __( '%s (A sanitized version of the author name.)' ),
 );
 
 /**
@@ -359,25 +363,15 @@ printf(
 
 <?php submit_button(); ?>
 </form>
-<?php if ( ! is_multisite() ) {
-	if ( ! $writable && $htaccess_update_required ) :
-		?>
-<p id="htaccess-description">
-		<?php
-		printf(
-			/* translators: 1: .htaccess, 2: .htaccess section indicator */
-			__( 'If your %1$s file was writable, we could do this automatically, but it isn&#8217;t so these are the rules you should have in your %1$s file. Copy the text from the field below into your %1$s file replacing the %2$s section.' ),
-			'<code>.htaccess</code>',
-			'<code># BEGIN Wordress ... # END WordPress</code>'
-		);
-		?>
-</p>
-<form action="options-permalink.php" method="post">
-		<?php wp_nonce_field( 'update-permalink' ); ?>
-	<p><label for="rules"><?php _e( 'Rewrite rules:' ); ?></label><br /><textarea rows="8" class="large-text readonly" name="rules" id="rules" readonly="readonly" aria-describedby="htaccess-description"><?php echo esc_textarea( "# BEGIN WordPress\n" . $wp_rewrite->mod_rewrite_rules() . "# END WordPress\n" ); ?></textarea></p>
-</form>
-	<?php endif; ?>
-<?php } // End if ! is_multisite(). ?>
+<?php
+if ( ! is_multisite() && is_super_admin() && ! $writable && $htaccess_update_required ) {
+	printf(
+		'<p><a href="%1$s">%2$s</a></p>',
+		esc_url( admin_url( 'options-htaccess.php' ) ),
+		esc_html__( 'Review .htaccess settings' )
+	);
+}
+?>
 
 </div><!-- .wrap -->
 

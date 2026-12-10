@@ -43,7 +43,7 @@ class WP_Rewrite {
 	public $use_trailing_slashes;
 
 	/**
-	 * Base for the author permalink structure (example.com/$author_base/authorname).
+	 * Author archive base exposed for plugin compatibility.
 	 *
 	 * @since 1.5.0
 	 * @var string
@@ -51,12 +51,12 @@ class WP_Rewrite {
 	public $author_base = 'author';
 
 	/**
-	 * Permalink structure for author archives.
+	 * Author archive structure exposed for plugin compatibility.
 	 *
 	 * @since 1.5.0
 	 * @var string
 	 */
-	public $author_structure;
+	public $author_structure = '';
 
 	/**
 	 * Permalink structure for date archives.
@@ -249,7 +249,7 @@ class WP_Rewrite {
 	 * Could post permalinks be confused with those of pages?
 	 *
 	 * If the first rewrite tag in the post permalink structure is one that could
-	 * also match a page name (e.g. %postname% or %author%) then this flag is
+	 * also match a page name (e.g. %postname%) then this flag is
 	 * set to true. Prior to WordPress 3.3 this flag indicated that every page
 	 * would have a set of rules added to the top of the rewrite rules array.
 	 * Now it tells WP::parse_request() to check if a URL matching the page
@@ -622,24 +622,15 @@ class WP_Rewrite {
 	}
 
 	/**
-	 * Retrieves the author permalink structure.
-	 *
-	 * The permalink structure is front property, author base, and finally
-	 * '/%author%'. Will set the author_structure property and then return it
-	 * without attempting to set the value again.
+	 * Indicate that the legacy author archive permalink structure is unavailable.
 	 *
 	 * @since 1.5.0
+	 * @since calmPress 1.0.0 Always returns an empty string.
 	 *
-	 * @return string|false Author permalink structure on success, false on failure.
+	 * @return string Empty string because the legacy structure is unavailable.
 	 */
 	public function get_author_permastruct() {
-		if ( isset( $this->author_structure ) ) {
-			return $this->author_structure;
-		}
-
-		$this->author_structure = $this->front . $this->author_base . '/%author%';
-
-		return $this->author_structure;
+		return '';
 	}
 
 	/**
@@ -1634,8 +1625,7 @@ class WP_Rewrite {
 	 * Sets up the object's properties.
 	 *
 	 * The 'use_verbose_page_rules' object property will be set to true if the
-	 * permalink structure begins with one of the following: '%postname%', '%category%',
-	 * '%tag%', or '%author%'.
+	 * permalink structure begins with '%postname%', '%category%', or '%tag%'.
 	 *
 	 * @since 1.5.0
 	 */
@@ -1656,7 +1646,6 @@ class WP_Rewrite {
 		 */
 		$this->feeds = (array) apply_filters( 'calm_feed_types', $this->feeds );
 
-		unset( $this->author_structure );
 		unset( $this->date_structure );
 		unset( $this->page_structure );
 		unset( $this->search_structure );
@@ -1666,7 +1655,7 @@ class WP_Rewrite {
 		$this->use_trailing_slashes = str_ends_with( $this->permalink_structure, '/' );
 
 		// Enable generic rules for pages if permalink structure doesn't begin with a wildcard.
-		if ( preg_match( '/^[^%]*%(?:postname|category|tag|author)%/', $this->permalink_structure ) ) {
+		if ( preg_match( '/^[^%]*%(?:postname|category|tag)%/', $this->permalink_structure ) ) {
 			$this->use_verbose_page_rules = true;
 		} else {
 			$this->use_verbose_page_rules = false;
