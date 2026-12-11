@@ -372,6 +372,19 @@ button_element.addEventListener( 'click', toggle_advanced_settings );
 }
 
 /**
+ * Check whether installation should create a default .user.ini file.
+ *
+ * @since calmPress 1.0.0
+ *
+ * @return bool True when the .user.ini path is absent, or false if a file or symlink exists there.
+ */
+function installation_needs_user_ini(): bool {
+	$file = ABSPATH . '.user.ini';
+
+	return ! file_exists( $file ) && ! is_link( $file );
+}
+
+/**
  * Display file-access choices or the selected credentials form after file preparation fails.
  *
  * Both forms carry the submitted database settings and any prior database-sharing
@@ -406,6 +419,9 @@ function setup_config_display_filesystem_form( array $parameters, string $langua
 <ul>
 	<li><code>wp-config.php</code></li>
 	<li><code>.htaccess</code></li>
+	<?php if ( installation_needs_user_ini() ) { ?>
+		<li><code>.user.ini</code></li>
+	<?php } ?>
 	<li><code>wp-content/.private/</code></li>
 	<li><code>wp-content/uploads/</code></li>
 	<li><code><?php echo esc_html( trailingslashit( str_replace( ABSPATH, '', WP_LANG_DIR ) ) ); ?></code></li>
@@ -859,6 +875,11 @@ switch ( $step ) {
 
 				try {
 					\calmpress\filesystem\Utils::write_file( $filesystem_access, $file, $htaccess, 0644 );
+
+					if ( installation_needs_user_ini() ) {
+						$file = ABSPATH . '.user.ini';
+						\calmpress\filesystem\Utils::write_file( $filesystem_access, $file, "upload_max_filesize = 64M\npost_max_size = 80M\n", 0644 );
+					}
 
 					// Publish wp-config.php last because its presence advances the installer.
 					$file = ABSPATH . 'wp-config.php';
