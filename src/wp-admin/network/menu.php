@@ -135,9 +135,6 @@ $submenu['settings.php'][9]  = [ __( 'wp-config.php' ), 'manage_network_options'
 $submenu['settings.php'][7]  = array( __( 'Identity' ), 'manage_network_options', 'identity.php' );
 $submenu['settings.php'][15] = array( __( 'Email Delivery' ), 'manage_network_options', 'options-email.php' );
 $submenu['settings.php'][20] = array( __( 'Notifications' ), 'manage_network_options', 'options-notifications.php' );
-if ( defined( 'MULTISITE' ) && defined( 'WP_ALLOW_MULTISITE' ) && WP_ALLOW_MULTISITE ) {
-	$submenu['settings.php'][10] = array( __( 'Network Setup' ), 'setup_network', 'setup.php' );
-}
 
 $menu[30] = array( __( 'Tools' ), 'tools_menu', 'tools.php', '', 'menu-top menu-icon-tools', 'menu-tools', 'dashicons-admin-tools' );
 $submenu['tools.php'][5] = array( __( 'Test Email Delivery' ), 'manage_network_options', 'test-email-delivery.php' );

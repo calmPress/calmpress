@@ -98,6 +98,174 @@ function get_clean_basedomain() {
 }
 
 /**
+ * Replace the standalone placeholder in the wp-config.php network settings section.
+ *
+ * @since calmPress 1.0.0
+ *
+ * @param string $contents Current wp-config.php contents.
+ * @param string $settings Network constants as PHP statements.
+ *
+ * @return string Updated file contents.
+ *
+ * @throws UnexpectedValueException If the file has no unique network settings placeholder.
+ */
+function network_conversion_config_contents( #[\SensitiveParameter] string $contents, string $settings ): string {
+	$updated = preg_replace_callback(
+		'/^\/\* Network settings \*\/(\r?\n)\/\/ None\.(?=\r?$)/m',
+		static fn ( array $match ): string => '/* Network settings */' . $match[1] . str_replace( "\n", $match[1], rtrim( $settings, "\n" ) ),
+		$contents,
+		-1,
+		$count
+	);
+
+	if ( 1 !== $count ) {
+		throw new UnexpectedValueException( 'The network settings placeholder could not be found in wp-config.php.' );
+	}
+
+	return $updated;
+}
+
+/**
+ * Convert the standalone site while maintenance mode blocks new requests.
+ *
+ * @since calmPress 1.0.0
+ *
+ * @param \calmpress\filesystem\Filesystem_Access $access Filesystem access for the maintenance and configuration files.
+ * @param string                                  $config_file Absolute path to wp-config.php.
+ * @param string                                  $site_name Name of the network.
+ * @param bool                                    $subdomain_install Whether to use subdomains.
+ *
+ * @return true|WP_Error Whether conversion completed, or the reason it failed.
+ */
+function convert_standalone_site_to_network( \calmpress\filesystem\Filesystem_Access $access, string $config_file, string $site_name, bool $subdomain_install ): true|WP_Error {
+	$config_lock = new \calmpress\filesystem\Path_Lock( $config_file );
+	$maintenance = ABSPATH . '.maintenance';
+
+	require_once ABSPATH . 'wp-admin/includes/install-utilities.php';
+
+	$domain       = get_clean_basedomain();
+	$path         = wp_parse_url( trailingslashit( get_option( 'home' ) ), PHP_URL_PATH );
+	$install_type = $subdomain_install ? 'network_subdomain' : 'network_subdirectory';
+	$contents     = file_get_contents( $config_file );
+
+	try {
+		$config = network_conversion_config_contents( $contents, installation_network_settings( $install_type, $domain, $path ) );
+	} catch ( UnexpectedValueException ) {
+		return new WP_Error( 'network_config_placeholder_missing', __( 'The network settings placeholder could not be found in wp-config.php.' ) );
+	}
+
+	$wp_config = new \calmpress\wp_config\wp_config( $config_file );
+
+	try {
+		$user_settings = $wp_config->user_section_in_file();
+	} catch ( \calmpress\filesystem\Marker_File_Exception ) {
+		$user_settings = '';
+	}
+
+	$administrator = wp_get_current_user();
+
+	// Set the initial super admin and carry the active configuration into the network settings.
+	$set_conversion_network_meta = static function ( array $meta ) use ( $administrator, $user_settings ): array {
+		$meta['site_admins']            = [ $administrator->user_login ];
+		$meta['wp_config_user_section'] = $user_settings;
+
+		return $meta;
+	};
+
+	// The conversion writes the network's .htaccess after the database is ready.
+	$skip_htaccess_flush = static fn (): bool => false;
+
+	try {
+		$maintenance_url = $access->stream_url_from_path( $maintenance );
+		$context         = $access->stream_context();
+		\calmpress\filesystem\Utils::write_file( $access, $maintenance, '<?php $upgrading = ' . time() . ';', 0644 );
+		clearstatcache( true, $maintenance );
+
+		if ( ! wp_is_maintenance_mode() ) {
+			@unlink( $maintenance_url, $context );
+
+			return new WP_Error( 'network_maintenance_inactive', __( 'The site could not be put into maintenance mode.' ) );
+		}
+	} catch ( RuntimeException ) {
+		return new WP_Error( 'network_maintenance_write_failed', __( 'The .maintenance file could not be created.' ) );
+	}
+
+	try {
+		add_filter( 'populate_network_meta', $set_conversion_network_meta );
+		add_filter( 'flush_rewrite_rules_hard', $skip_htaccess_flush );
+
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		install_network();
+		$result = populate_network( 1, $domain, $administrator->user_email, $site_name, $path, $subdomain_install );
+
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		write_network_conversion_files( $access, $config_file, $config, $install_type, $path );
+
+		delete_option( 'wp_config_user_section' );
+		delete_option( 'htaccess_user_section' );
+	} catch ( \calmpress\filesystem\Filesystem_Access_Exception $error ) {
+		return $error->to_wp_error();
+	} catch ( RuntimeException ) {
+		return new WP_Error( 'network_conversion_failed', __( 'The network conversion could not be completed.' ) );
+	} finally {
+		remove_filter( 'flush_rewrite_rules_hard', $skip_htaccess_flush );
+		remove_filter( 'populate_network_meta', $set_conversion_network_meta );
+
+		try {
+			$maintenance_removed = @unlink( $maintenance_url, $context );
+		} catch ( RuntimeException ) {
+			$maintenance_removed = false;
+		}
+	}
+
+	if ( ! $maintenance_removed ) {
+		return new WP_Error( 'network_maintenance_delete_failed', __( 'The site could not exit maintenance mode. The .maintenance file in the installation directory needs to be removed manually.' ) );
+	}
+
+	return true;
+}
+
+/**
+ * Write the web server rules and activate the network in wp-config.php.
+ *
+ * @since calmPress 1.0.0
+ *
+ * @param \calmpress\filesystem\Filesystem_Access $access Filesystem access used to replace the files.
+ * @param string $config_file Absolute path to wp-config.php.
+ * @param string $config Prepared wp-config.php contents.
+ * @param string $install_type Type of network created during conversion.
+ * @param string $path Network URL path.
+ *
+ * @throws RuntimeException If either configuration file cannot be updated.
+ */
+function write_network_conversion_files( \calmpress\filesystem\Filesystem_Access $access, string $config_file, #[\SensitiveParameter] string $config, string $install_type, string $path ): void {
+	if ( is_apache() ) {
+		$htaccess      = ABSPATH . '.htaccess';
+		$htaccess_lock = new \calmpress\filesystem\Path_Lock( $htaccess );
+
+		$protection = \calmpress\webservers\Htaccess::rewrite_protection( $path, 'network_subdirectory' === $install_type );
+		$routing    = 'network_subdomain' === $install_type ? \calmpress\webservers\Htaccess::network_subdomain_rewrite_rules() : \calmpress\webservers\Htaccess::network_subdirectory_rewrite_rules( $path );
+		$rules      = \calmpress\webservers\Htaccess::generate_based_on_template( $protection, $routing );
+		$updated    = \calmpress\webservers\Htaccess::contents_with_wordpress_rules( $rules );
+
+		$permissions = @fileperms( $htaccess );
+		$permissions = false === $permissions ? 0644 : $permissions & 0777;
+		\calmpress\filesystem\Utils::write_file( $access, $htaccess, $updated, $permissions );
+	}
+
+	// Publish wp-config.php last because it enables the network on the next request.
+	$permissions = @fileperms( $config_file );
+	$permissions = false === $permissions ? 0644 : $permissions & 0777;
+	\calmpress\filesystem\Utils::write_file( $access, $config_file, $config, $permissions );
+
+	// Regenerate cached routes in the network context.
+	delete_option( 'rewrite_rules' );
+}
+
+/**
  * Prints step 1 for Network installation process.
  *
  * @todo Realistically, step 1 should be a welcome screen explaining what a Network is and such.
@@ -105,6 +273,7 @@ function get_clean_basedomain() {
  *       Fill this out and click here." See also contextual help todo.
  *
  * @since 3.0.0
+ * @since calmPress 1.0.0 Offers subdirectory conversion regardless of the age of published content.
  *
  * @param false|WP_Error $errors Optional. Error object. Default false.
  */
@@ -157,7 +326,7 @@ function network_step1( $errors = false ) {
 	if ( is_wp_error( $errors ) ) {
 		$network_created_error_message = '<p><strong>' . __( 'Error:' ) . '</strong> ' . __( 'The network could not be created.' ) . '</p>';
 		foreach ( $errors->get_error_messages() as $error ) {
-			$network_created_error_message .= "<p>$error</p>";
+			$network_created_error_message .= '<p>' . esc_html( $error ) . '</p>';
 		}
 		wp_admin_notice(
 			$network_created_error_message,
@@ -176,88 +345,35 @@ function network_step1( $errors = false ) {
 		$site_name = sprintf( __( '%s Sites' ), get_option( 'blogname' ) );
 	}
 
-	if ( ! empty( $_POST['email'] ) && ! in_array( 'invalid_email', $error_codes, true ) ) {
-		$admin_email = $_POST['email'];
-	} else {
-		$admin_email = get_option( 'admin_email' );
-	}
 	?>
 	<p><?php _e( 'Welcome to the Network installation process!' ); ?></p>
-	<p><?php _e( 'Fill in the information below and you&#8217;ll be on your way to creating a network of calmPress sites. Configuration files will be created in the next step.' ); ?></p>
+	<p><strong><?php esc_html_e( 'Converting this site to a network is a one-way change.' ); ?></strong> <?php esc_html_e( 'Back up your site files and database before continuing so you can restore the standalone site if needed.' ); ?></p>
+	<p><?php esc_html_e( 'calmPress will update the configuration files when it creates the network.' ); ?></p>
+	<p><?php esc_html_e( 'You will become the network administrator. You can add more network administrators later.' ); ?></p>
 	<?php
 
 	if ( is_apache() && '' !== trim( (string) get_option( 'htaccess_user_section' ) ) ) {
 		?>
-		<p><?php esc_html_e( 'Your custom .htaccess rules will be removed during the upgrade.' ); ?></p>
+		<p><?php esc_html_e( 'If you saved custom .htaccess rules in calmPress, the conversion will remove them.' ); ?></p>
 		<?php
 	}
 
-	if ( isset( $_POST['subdomain_install'] ) ) {
-		$subdomain_install = (bool) $_POST['subdomain_install'];
-	} elseif ( apache_mod_loaded( 'mod_rewrite' ) ) { // Assume nothing.
-		$subdomain_install = true;
-	} elseif ( ! allow_subdirectory_install() ) {
-		$subdomain_install = true;
-	} else {
-		$subdomain_install = false;
-		$got_mod_rewrite   = got_mod_rewrite();
-		if ( $got_mod_rewrite ) { // Dangerous assumptions.
-			$message_class = 'updated';
-			$message       = '<p><strong>' . __( 'Warning:' ) . '</strong> ';
-			$message      .= '<p>' . sprintf(
-				/* translators: %s: mod_rewrite */
-				__( 'Please make sure the Apache %s module is installed as it will be used at the end of this installation.' ),
-				'<code>mod_rewrite</code>'
-			) . '</p>';
-		} elseif ( is_apache() ) {
-			$message_class = 'error';
-			$message       = '<p><strong>' . __( 'Warning:' ) . '</strong> ';
-			$message      .= sprintf(
-				/* translators: %s: mod_rewrite */
-				__( 'It looks like the Apache %s module is not installed.' ),
-				'<code>mod_rewrite</code>'
-			) . '</p>';
-		}
+	$subdomain_install = ! empty( $_POST['subdomain_install'] );
 
-		if ( $got_mod_rewrite || is_apache() ) { // Protect against mod_rewrite mimicry (but ! Apache).
-			$message .= '<p>' . sprintf(
-				/* translators: 1: mod_rewrite, 2: mod_rewrite documentation URL, 3: Google search for mod_rewrite. */
-				__( 'If %1$s is disabled, ask your administrator to enable that module, or look at the <a href="%2$s">Apache documentation</a> or <a href="%3$s">elsewhere</a> for help setting it up.' ),
-				'<code>mod_rewrite</code>',
-				'https://httpd.apache.org/docs/mod/mod_rewrite.html',
-				'https://www.google.com/search?q=apache+mod_rewrite'
-			) . '</p>';
-
-			wp_admin_notice(
-				$message,
-				array(
-					'additional_classes' => array( $message_class, 'inline' ),
-					'paragraph_wrap'     => false,
-				)
-			);
-		}
+	if ( is_nginx() ) {
+		?>
+		<p><?php esc_html_e( 'Nginx needs to be configured to route requests for every site in the network to this calmPress installation.' ); ?></p>
+		<?php
 	}
 
-	if ( allow_subdomain_install() && allow_subdirectory_install() ) :
+	if ( allow_subdomain_install() ) {
 		?>
+		<p><?php esc_html_e( 'For a subdomain network, a wildcard DNS record can point all subdomains to your server. You can also set up DNS for each subdomain separately.' ); ?></p>
+		<p><?php esc_html_e( 'The web server must route requests for each subdomain to this calmPress installation. HTTPS requires a wildcard certificate that covers the network\'s subdomains or a certificate for each subdomain.' ); ?></p>
 		<h3><?php esc_html_e( 'Addresses of Sites in your Network' ); ?></h3>
 		<p><?php _e( 'Please choose whether you would like sites in your calmPress network to use sub-domains or sub-directories.' ); ?>
 			<strong><?php _e( 'You cannot change this later.' ); ?></strong></p>
-		<p><?php _e( 'You will need a wildcard DNS record if you are going to use the virtual host (sub-domain) functionality.' ); ?></p>
-		<?php // @todo Link to an MS readme? ?>
 		<table class="form-table" role="presentation">
-			<tr>
-				<th><label><input type="radio" name="subdomain_install" value="1"<?php checked( $subdomain_install ); ?> /> <?php _e( 'Sub-domains' ); ?></label></th>
-				<td>
-				<?php
-				printf(
-					/* translators: 1: Host name. */
-					_x( 'like <code>site1.%1$s</code> and <code>site2.%1$s</code>', 'subdomain examples' ),
-					$hostname
-				);
-				?>
-				</td>
-			</tr>
 			<tr>
 				<th><label><input type="radio" name="subdomain_install" value="0"<?php checked( ! $subdomain_install ); ?> /> <?php _e( 'Sub-directories' ); ?></label></th>
 				<td>
@@ -270,97 +386,48 @@ function network_step1( $errors = false ) {
 				?>
 				</td>
 			</tr>
-		</table>
-
-		<?php
-	endif;
-
-	$is_www = str_starts_with( $hostname, 'www.' );
-	if ( $is_www ) :
-		?>
-		<h3><?php esc_html_e( 'Server Address' ); ?></h3>
-		<p>
-		<?php
-		printf(
-			/* translators: 1: Site URL, 2: Host name, 3: www. */
-			__( 'You should consider changing your site domain to %1$s before enabling the network feature. It will still be possible to visit your site using the %3$s prefix with an address like %2$s but any links will not have the %3$s prefix.' ),
-			'<code>' . substr( $hostname, 4 ) . '</code>',
-			'<code>' . $hostname . '</code>',
-			'<code>www</code>'
-		);
-		?>
-		</p>
-		<table class="form-table" role="presentation">
 			<tr>
-			<th scope='row'><?php esc_html_e( 'Server Address' ); ?></th>
-			<td>
-				<?php
-					printf(
-						/* translators: %s: Host name. */
-						__( 'The internet address of your network will be %s.' ),
-						'<code>' . $hostname . '</code>'
-					);
-				?>
-				</td>
-			</tr>
-		</table>
-		<?php endif; ?>
-
-		<h3><?php esc_html_e( 'Network Details' ); ?></h3>
-		<table class="form-table" role="presentation">
-		<?php if ( 'localhost' === $hostname ) : ?>
-			<tr>
-				<th scope="row"><?php esc_html_e( 'Sub-directory Installation' ); ?></th>
+				<th><label><input type="radio" name="subdomain_install" value="1"<?php checked( $subdomain_install ); ?> /> <?php _e( 'Sub-domains' ); ?></label></th>
 				<td>
 				<?php
-					printf(
-						/* translators: 1: localhost 2: localhost.localdomain */
-						__( 'Because you are using %1$s, the sites in your calmPress network must use sub-directories. Consider using %2$s if you wish to use sub-domains.' ),
-						'<code>localhost</code>',
-						'<code>localhost.localdomain</code>'
-					);
-					// Uh oh:
-				if ( ! allow_subdirectory_install() ) {
-					echo ' <strong>' . __( 'Warning:' ) . ' ' . __( 'The main site in a sub-directory installation will need to use a modified permalink structure, potentially breaking existing links.' ) . '</strong>';
-				}
+				printf(
+					/* translators: 1: Host name. */
+					_x( 'like <code>site1.%1$s</code> and <code>site2.%1$s</code>', 'subdomain examples' ),
+					$hostname
+				);
 				?>
 				</td>
 			</tr>
-		<?php elseif ( ! allow_subdomain_install() ) : ?>
+		</table>
+
+		<?php
+	}
+
+	?>
+		<h3><?php esc_html_e( 'Network Details' ); ?></h3>
+		<table class="form-table" role="presentation">
+		<?php
+		if ( ! allow_subdomain_install() ) {
+			?>
 			<tr>
-				<th scope="row"><?php esc_html_e( 'Sub-directory Installation' ); ?></th>
-				<td><?php
-					_e( 'Because your installation is in a directory, the sites in your calmPress network must use sub-directories.' );
-					// Uh oh:
-				if ( ! allow_subdirectory_install() ) {
-					echo ' <strong>' . __( 'Warning:' ) . ' ' . __( 'The main site in a sub-directory installation will need to use a modified permalink structure, potentially breaking existing links.' ) . '</strong>';
-				}
-				?>
-				</td>
+				<th scope="row"><?php esc_html_e( 'Subdirectory Installation' ); ?></th>
+				<td><?php esc_html_e( 'This site can only be converted to a subdirectory network.' ); ?></td>
 			</tr>
-		<?php elseif ( ! allow_subdirectory_install() ) : ?>
+			<?php
+		}
+		?>
 			<tr>
-				<th scope="row"><?php esc_html_e( 'Sub-domain Installation' ); ?></th>
-				<td><?php _e( 'Because your installation is not new, the sites in your calmPress network must use sub-domains.' );
-					echo ' <strong>' . __( 'The main site in a sub-directory installation will need to use a modified permalink structure, potentially breaking existing links.' ) . '</strong>';
-				?>
-				</td>
-			</tr>
-		<?php endif; ?>
-		<?php if ( ! $is_www ) : ?>
-			<tr>
-				<th scope='row'><?php esc_html_e( 'Server Address' ); ?></th>
+				<th scope="row"><?php esc_html_e( 'Server Address' ); ?></th>
 				<td>
 					<?php
 					printf(
 						/* translators: %s: Host name. */
-						__( 'The internet address of your network will be %s.' ),
-						'<code>' . $hostname . '</code>'
+						esc_html__( 'The internet address of your network will be %s.' ),
+						'<code>' . esc_html( $hostname ) . '</code>'
 					);
 					?>
 				</td>
 			</tr>
-		<?php endif; ?>
 			<tr>
 				<th scope='row'><label for="sitename"><?php esc_html_e( 'Network Title' ); ?></label></th>
 				<td>
@@ -370,192 +437,8 @@ function network_step1( $errors = false ) {
 					</p>
 				</td>
 			</tr>
-			<tr>
-				<th scope='row'><label for="email"><?php esc_html_e( 'Network Admin Email' ); ?></label></th>
-				<td>
-					<input name='email' id='email' type='text' size='45' value='<?php echo esc_attr( $admin_email ); ?>' />
-					<p class="description">
-						<?php _e( 'Your email address.' ); ?>
-					</p>
-				</td>
-			</tr>
 		</table>
-		<?php submit_button( __( 'Install' ), 'primary', 'submit' ); ?>
+		<?php submit_button( __( 'Upgrade to Network' ), 'primary', 'submit' ); ?>
 	</form>
 	<?php
-}
-
-/**
- * Prints step 2 for Network installation process.
- *
- * @since 3.0.0
- * @since calmPress 1.0.0 Directs Apache installations to the network .htaccess settings.
- *
- * @global wpdb $wpdb     WordPress database abstraction object.
- *
- * @param false|WP_Error $errors Optional. Error object. Default false.
- */
-function network_step2( $errors = false ) {
-	global $wpdb;
-
-	require_once ABSPATH . 'wp-admin/includes/misc.php';
-
-	$hostname          = get_clean_basedomain();
-	$slashed_home      = trailingslashit( get_option( 'home' ) );
-	$base              = parse_url( $slashed_home, PHP_URL_PATH );
-	$abspath_fix       = wp_normalize_path( ABSPATH );
-	$home_path         = get_home_path();
-
-	$location_of_wp_config = $abspath_fix;
-	if ( ! file_exists( ABSPATH . 'wp-config.php' ) && file_exists( dirname( ABSPATH ) . '/wp-config.php' ) ) {
-		$location_of_wp_config = dirname( $abspath_fix );
-	}
-	$location_of_wp_config = trailingslashit( $location_of_wp_config );
-
-	// Wildcard DNS message.
-	if ( is_wp_error( $errors ) ) {
-		wp_admin_notice(
-			$errors->get_error_message(),
-			array(
-				'additional_classes' => array( 'error' ),
-			)
-		);
-	}
-
-	if ( $_POST ) {
-		if ( allow_subdomain_install() ) {
-			$subdomain_install = allow_subdirectory_install() ? ! empty( $_POST['subdomain_install'] ) : true;
-		} else {
-			$subdomain_install = false;
-		}
-	} else {
-		if ( is_multisite() ) {
-			$subdomain_install = is_subdomain_install();
-			?>
-	<p><?php _e( 'The original configuration steps are shown here for reference.' ); ?></p>
-			<?php
-		} else {
-			$subdomain_install = (bool) $wpdb->get_var( "SELECT meta_value FROM $wpdb->sitemeta WHERE site_id = 1 AND meta_key = 'subdomain_install'" );
-
-			wp_admin_notice(
-				'<strong>' . __( 'Warning:' ) . '</strong> ' . __( 'An existing calmPress network was detected.' ),
-				array(
-					'additional_classes' => array( 'error' ),
-				)
-			);
-			?>
-	<p><?php _e( 'Please complete the configuration steps. To create a new network, you will need to empty or remove the network database tables.' ); ?></p>
-			<?php
-		}
-	}
-
-	if ( $_POST || ! is_multisite() ) {
-		?>
-		<h3><?php esc_html_e( 'Enabling the Network' ); ?></h3>
-		<p><?php _e( 'Complete the following steps to enable the features for creating a network of sites.' ); ?></p>
-		<?php
-		$notice_message = '<strong>' . __( 'Caution:' ) . '</strong> ';
-		$notice_args    = array(
-			'type'               => 'warning',
-			'additional_classes' => array( 'inline' ),
-		);
-
-		if ( file_exists( $home_path . '.htaccess' ) ) {
-			$notice_message .= sprintf(
-				/* translators: 1: wp-config.php, 2: .htaccess */
-				__( 'You should back up your existing %1$s and %2$s files.' ),
-				'<code>wp-config.php</code>',
-				'<code>.htaccess</code>'
-			);
-		} elseif ( file_exists( $home_path . 'web.config' ) ) {
-			$notice_message .= sprintf(
-				/* translators: 1: wp-config.php, 2: web.config */
-				__( 'You should back up your existing %1$s and %2$s files.' ),
-				'<code>wp-config.php</code>',
-				'<code>web.config</code>'
-			);
-		} else {
-			$notice_message .= sprintf(
-				/* translators: %s: wp-config.php */
-				__( 'You should back up your existing %s file.' ),
-				'<code>wp-config.php</code>'
-			);
-		}
-
-		wp_admin_notice( $notice_message, $notice_args );
-	}
-	?>
-	<ol>
-		<li><p id="network-wpconfig-rules-description">
-		<?php
-		printf(
-			/* translators: 1: wp-config.php, 2: Location of wp-config file, 3: Translated version of "That's all, stop editing! Happy publishing." */
-			__( 'Add the following to your %1$s file in %2$s <strong>above</strong> the line reading %3$s:' ),
-			'<code>wp-config.php</code>',
-			'<code>' . $location_of_wp_config . '</code>',
-			/*
-			 * translators: This string should only be translated if wp-config-sample.php is localized.
-			 * You can check the localized release package or
-			 * https://i18n.svn.wordpress.org/<locale code>/branches/<wp version>/dist/wp-config-sample.php
-			 */
-			'<code>/* ' . __( 'That&#8217;s all, stop editing! Happy publishing.' ) . ' */</code>'
-		);
-		?>
-		</p>
-		<p class="configuration-rules-label"><label for="network-wpconfig-rules">
-			<?php
-			printf(
-				/* translators: %s: File name (wp-config.php, .htaccess or web.config). */
-				__( 'Network configuration rules for %s' ),
-				'<code>wp-config.php</code>'
-			);
-			?>
-		</label></p>
-		<textarea id="network-wpconfig-rules" class="code" readonly="readonly" cols="100" rows="7" aria-describedby="network-wpconfig-rules-description">
-define( 'MULTISITE', true );
-define( 'SUBDOMAIN_INSTALL', <?php echo $subdomain_install ? 'true' : 'false'; ?> );
-define( 'DOMAIN_CURRENT_SITE', '<?php echo $hostname; ?>' );
-define( 'PATH_CURRENT_SITE', '<?php echo $base; ?>' );
-define( 'SITE_ID_CURRENT_SITE', 1 );
-define( 'BLOG_ID_CURRENT_SITE', 1 );
-</textarea>
-		</li>
-	<?php
-	if ( is_nginx() ) { // Link to Nginx documentation  of trying to generate rules:
-
-		echo '<li><p>';
-		printf(
-			/* translators: %s: Documentation URL. */
-			__( 'It seems your network is running with Nginx web server. <a href="%s">Learn more about further configuration</a>.' ),
-			__( 'https://developer.wordpress.org/advanced-administration/server/web-server/nginx/' )
-		);
-		echo '</p></li>';
-
-	} elseif ( is_apache() ) {
-		echo '<li>';
-
-		$htaccess_url = network_admin_url( 'options-htaccess.php' );
-
-		if ( ! is_multisite() ) {
-			$htaccess_url = wp_login_url( admin_url( 'network/options-htaccess.php' ) );
-		}
-
-		printf(
-			'<p>%s</p>',
-			sprintf(
-				/* translators: %s: Link to the .htaccess settings page. */
-				esc_html__( 'After updating wp-config.php, continue to %s to update .htaccess.' ),
-				'<a href="' . esc_url( $htaccess_url ) . '">' . esc_html__( '.htaccess Settings' ) . '</a>'
-			)
-		);
-		echo '</li>';
-	}
-
-	echo '</ol>';
-
-	if ( ! is_multisite() && ! is_apache() ) {
-		?>
-		<p><?php _e( 'Once you complete these steps, your network is enabled and configured. You will have to log in again.' ); ?> <a href="<?php echo esc_url( wp_login_url() ); ?>"><?php _e( 'Log In' ); ?></a></p>
-		<?php
-	}
 }

@@ -883,11 +883,10 @@ endif;
  * Populate network settings.
  *
  * @since 3.0.0
- * @since calmPress 1.0.0 Added the $register_main_site parameter.
+ * @since calmPress 1.0.0 Added the $register_main_site parameter. Reports failures to insert the network or its main site.
  *
  * @global wpdb       $wpdb         WordPress database abstraction object.
  * @global object     $current_site
- * @global WP_Rewrite $wp_rewrite   WordPress rewrite component.
  *
  * @param int    $network_id        ID of network to populate.
  * @param string $domain            The domain name for the network. Example: "example.com".
@@ -898,11 +897,10 @@ endif;
  *                                  Default false, meaning the network is a subdirectory installation.
  * @param bool   $register_main_site Optional. Register the installed main site. Default false.
  *
- * @return true|WP_Error True on success, or WP_Error on warning (with the installation otherwise successful,
- *                       so the error code must be checked) or failure.
+ * @return true|WP_Error True on success, or WP_Error on failure.
  */
 function populate_network( $network_id = 1, $domain = '', $email = '', $site_name = '', $path = '/', $subdomain_install = false, bool $register_main_site = false ) {
-	global $wpdb, $current_site, $wp_rewrite;
+	global $wpdb, $current_site;
 
 	$network_id = (int) $network_id;
 
@@ -950,23 +948,21 @@ function populate_network( $network_id = 1, $domain = '', $email = '', $site_nam
 		return $errors;
 	}
 
-	if ( 1 === $network_id ) {
-		$wpdb->insert(
-			$wpdb->site,
-			array(
-				'domain' => $domain,
-				'path'   => $path,
-			)
-		);
-		$network_id = $wpdb->insert_id;
-	} else {
-		$wpdb->insert(
-			$wpdb->site,
-			array(
-				'domain' => $domain,
-				'path'   => $path,
-				'id'     => $network_id,
-			)
+	// The installer and conversion both use the requested network ID in wp-config.php.
+	$network_inserted = $wpdb->insert(
+		$wpdb->site,
+		[
+			'id'     => $network_id,
+			'domain' => $domain,
+			'path'   => $path,
+		]
+	);
+
+	if ( false === $network_inserted ) {
+		return new WP_Error(
+			'network_insert_failed',
+			/* translators: %d: Network ID. */
+			sprintf( __( 'The network could not be created with ID %d.' ), $network_id )
 		);
 	}
 
@@ -996,7 +992,7 @@ function populate_network( $network_id = 1, $domain = '', $email = '', $site_nam
 			$current_site->site_name = ucfirst( $domain );
 		}
 
-		$wpdb->insert(
+		$main_site_inserted = $wpdb->insert(
 			$wpdb->blogs,
 			array(
 				'site_id'    => $network_id,
@@ -1006,6 +1002,11 @@ function populate_network( $network_id = 1, $domain = '', $email = '', $site_nam
 				'registered' => current_time( 'mysql' ),
 			)
 		);
+
+		if ( false === $main_site_inserted ) {
+			return new WP_Error( 'main_site_insert_failed', __( 'The main site could not be registered with ID 1.' ) );
+		}
+
 		$current_site->blog_id = $wpdb->insert_id;
 
 		$site_user_id = (int) $wpdb->get_var(
@@ -1028,12 +1029,6 @@ function populate_network( $network_id = 1, $domain = '', $email = '', $site_nam
 			)
 		);
 
-		if ( $subdomain_install ) {
-			$wp_rewrite->set_permalink_structure( '/%year%/%monthnum%/%day%/%postname%/' );
-		} else {
-			$wp_rewrite->set_permalink_structure( '/blog/%year%/%monthnum%/%day%/%postname%/' );
-		}
-
 		flush_rewrite_rules( $converting );
 	}
 
@@ -1052,51 +1047,6 @@ function populate_network( $network_id = 1, $domain = '', $email = '', $site_nam
 		 * @param bool   $subdomain_install Whether the network is a subdomain installation or a subdirectory installation.
 		 */
 		do_action( 'after_upgrade_to_multisite', $network_id, $domain, $email, $site_name, $path, $subdomain_install );
-
-		if ( ! $subdomain_install ) {
-			return true;
-		}
-
-		$vhost_ok = false;
-		$errstr   = '';
-		$hostname = substr( md5( time() ), 0, 6 ) . '.' . $domain; // Very random hostname!
-		$page     = wp_remote_get(
-			'http://' . $hostname,
-			array(
-				'timeout'     => 5,
-				'httpversion' => '1.1',
-			)
-		);
-		if ( is_wp_error( $page ) ) {
-			$errstr = $page->get_error_message();
-		} elseif ( 200 === wp_remote_retrieve_response_code( $page ) ) {
-				$vhost_ok = true;
-		}
-
-		if ( ! $vhost_ok ) {
-			$msg = '<p><strong>' . __( 'Warning! Wildcard DNS may not be configured correctly!' ) . '</strong></p>';
-
-			$msg .= '<p>' . sprintf(
-				/* translators: %s: Host name. */
-				__( 'The installer attempted to contact a random hostname (%s) on your domain.' ),
-				'<code>' . $hostname . '</code>'
-			);
-			if ( ! empty( $errstr ) ) {
-				/* translators: %s: Error message. */
-				$msg .= ' ' . sprintf( __( 'This resulted in an error message: %s' ), '<code>' . $errstr . '</code>' );
-			}
-			$msg .= '</p>';
-
-			$msg .= '<p>' . sprintf(
-				/* translators: %s: Asterisk symbol (*). */
-				__( 'To use a subdomain configuration, you must have a wildcard entry in your DNS. This usually means adding a %s hostname record pointing at your web server in your DNS configuration tool.' ),
-				'<code>*</code>'
-			) . '</p>';
-
-			$msg .= '<p>' . __( 'You can still use your site but any subdomain you create may not be accessible. If you know your DNS is correct, ignore this message.' ) . '</p>';
-
-			return new WP_Error( 'no_wildcard_dns', $msg );
-		}
 	}
 
 	/**

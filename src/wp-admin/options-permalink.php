@@ -22,21 +22,6 @@ $parent_file = 'options-general.php';
 $home_path           = get_home_path();
 $permalink_structure = get_option( 'permalink_structure' );
 
-$index_php_prefix = '';
-$blog_prefix      = '';
-
-/*
- * In a subdirectory configuration of multisite, the `/blog` prefix is used by
- * default on the main site to avoid collisions with other sites created on that
- * network. If the `permalink_structure` option has been changed to remove this
- * base prefix, calmPress core can no longer account for the possible collision.
- */
-if ( is_multisite() && ! is_subdomain_install() && is_main_site()
-	&& str_starts_with( $permalink_structure, '/blog/' )
-) {
-	$blog_prefix = '/blog';
-}
-
 $category_base = get_option( 'category_base' );
 $tag_base      = get_option( 'tag_base' );
 
@@ -62,12 +47,6 @@ if ( isset( $_POST['permalink_structure'] ) || isset( $_POST['category_base'] ) 
 
 		$permalink_structure = preg_replace( '#/+#', '/', '/' . str_replace( '#', '', $permalink_structure ) );
 
-		if ( $index_php_prefix && $blog_prefix ) {
-			$permalink_structure = $index_php_prefix . preg_replace( '#^/?index\.php#', '', $permalink_structure );
-		} else {
-			$permalink_structure = $blog_prefix . $permalink_structure;
-		}
-
 		$permalink_structure = sanitize_option( 'permalink_structure', $permalink_structure );
 
 		$wp_rewrite->set_permalink_structure( $permalink_structure );
@@ -79,7 +58,7 @@ if ( isset( $_POST['permalink_structure'] ) || isset( $_POST['category_base'] ) 
 		$category_base = $_POST['category_base'];
 
 		if ( ! empty( $category_base ) ) {
-			$category_base = $blog_prefix . preg_replace( '#/+#', '/', '/' . str_replace( '#', '', $category_base ) );
+			$category_base = preg_replace( '#/+#', '/', '/' . str_replace( '#', '', $category_base ) );
 		}
 
 		$wp_rewrite->set_category_base( $category_base );
@@ -89,7 +68,7 @@ if ( isset( $_POST['permalink_structure'] ) || isset( $_POST['category_base'] ) 
 		$tag_base = $_POST['tag_base'];
 
 		if ( ! empty( $tag_base ) ) {
-			$tag_base = $blog_prefix . preg_replace( '#/+#', '/', '/' . str_replace( '#', '', $tag_base ) );
+			$tag_base = preg_replace( '#/+#', '/', '/' . str_replace( '#', '', $tag_base ) );
 		}
 
 		$wp_rewrite->set_tag_base( $tag_base );
@@ -159,33 +138,25 @@ printf(
 </p>
 
 <?php
-if ( is_multisite() && ! is_subdomain_install() && is_main_site()
-	&& str_starts_with( $permalink_structure, '/blog/' )
-) {
-	$permalink_structure = preg_replace( '|^/?blog|', '', $permalink_structure );
-	$category_base       = preg_replace( '|^/?blog|', '', $category_base );
-	$tag_base            = preg_replace( '|^/?blog|', '', $tag_base );
-}
-
-$url_base = home_url( $blog_prefix . $index_php_prefix );
+$url_base = home_url();
 
 $default_structures = array(
 	array(
 		'id'      => 'day-name',
 		'label'   => __( 'Day and name' ),
-		'value'   => $index_php_prefix . '/%year%/%monthnum%/%day%/%postname%/',
+		'value'   => '/%year%/%monthnum%/%day%/%postname%/',
 		'example' => $url_base . '/' . gmdate( 'Y/m/d' ) . '/' . _x( 'sample-post', 'sample permalink structure' ) . '/',
 	),
 	array(
 		'id'      => 'month-name',
 		'label'   => __( 'Month and name' ),
-		'value'   => $index_php_prefix . '/%year%/%monthnum%/%postname%/',
+		'value'   => '/%year%/%monthnum%/%postname%/',
 		'example' => $url_base . '/' . gmdate( 'Y/m' ) . '/' . _x( 'sample-post', 'sample permalink structure' ) . '/',
 	),
 	array(
 		'id'      => 'post-name',
 		'label'   => __( 'Post name' ),
-		'value'   => $index_php_prefix . '/%postname%/',
+		'value'   => '/%postname%/',
 		'example' => $url_base . '/' . _x( 'sample-post', 'sample permalink structure' ) . '/',
 	),
 );
@@ -339,7 +310,6 @@ printf(
 			</label>
 		</th>
 		<td>
-			<?php echo $blog_prefix; ?>
 			<input name="category_base" id="category_base" type="text"
 				value="<?php echo esc_attr( $category_base ); ?>" class="regular-text code"
 			/>
@@ -350,7 +320,6 @@ printf(
 			<label for="tag_base"><?php _e( 'Tag base' ); ?></label>
 		</th>
 		<td>
-			<?php echo $blog_prefix; ?>
 			<input name="tag_base" id="tag_base" type="text"
 				value="<?php echo esc_attr( $tag_base ); ?>" class="regular-text code"
 			/>

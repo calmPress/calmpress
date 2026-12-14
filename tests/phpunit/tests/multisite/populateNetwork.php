@@ -16,7 +16,7 @@
  */
 class Tests_Multisite_PopulateNetwork extends WP_UnitTestCase {
 	/**
-	 * Register the installed main site and initialize the network configuration.
+	 * Register the installed main site and preserve its permalink structure.
 	 *
 	 * @since calmPress 1.0.0
 	 */
@@ -34,6 +34,9 @@ class Tests_Multisite_PopulateNetwork extends WP_UnitTestCase {
 		clean_blog_cache( 1 );
 
 		try {
+			$permalink_structure = '/articles/%postname%/';
+			$wp_rewrite->set_permalink_structure( $permalink_structure );
+
 			$result = populate_network( $network_id, $domain, WP_TESTS_EMAIL, 'Test Network', '/', false, true );
 
 			$this->assertTrue( $result );
@@ -44,9 +47,55 @@ class Tests_Multisite_PopulateNetwork extends WP_UnitTestCase {
 			$this->assertSame( '/', $site->path );
 			$this->assertSame( 1, (int) get_network_option( $network_id, 'main_site' ) );
 			$this->assertSame( '', get_network_option( $network_id, 'htaccess_user_section' ) );
-			$this->assertSame( '/blog/%year%/%monthnum%/%day%/%postname%/', get_option( 'permalink_structure' ) );
+			$this->assertSame( $permalink_structure, get_option( 'permalink_structure' ) );
 		} finally {
 			$wp_rewrite->set_permalink_structure( $original_permalinks );
 		}
+	}
+
+	/**
+	 * Report a failed network or main-site insert.
+	 *
+	 * @since calmPress 1.0.0
+	 *
+	 * @dataProvider data_populate_network_insert_failures
+	 *
+	 * @param string $table Database table where the insert fails.
+	 * @param string $error_code Expected error code.
+	 */
+	public function test_populate_network_reports_insert_failures( string $table, string $error_code ): void {
+		global $wpdb;
+
+		require_once ABSPATH . 'wp-admin/includes/schema.php';
+
+		$insert      = 'INSERT INTO `' . $wpdb->$table . '` ';
+		$fail_insert = static function ( string $query ) use ( $insert ): string {
+			return str_starts_with( $query, $insert ) ? '' : $query;
+		};
+
+		add_filter( 'query', $fail_insert );
+
+		try {
+			$result = populate_network( 42, 'install.example.test', WP_TESTS_EMAIL, 'Test Network', '/', false, true );
+
+			$this->assertWPError( $result );
+			$this->assertSame( $error_code, $result->get_error_code() );
+		} finally {
+			remove_filter( 'query', $fail_insert );
+		}
+	}
+
+	/**
+	 * Supply the inserts that create the network and register its main site.
+	 *
+	 * @since calmPress 1.0.0
+	 *
+	 * @return array[] Database tables and expected error codes.
+	 */
+	public static function data_populate_network_insert_failures(): array {
+		return [
+			'network insert'   => [ 'site', 'network_insert_failed' ],
+			'main site insert' => [ 'blogs', 'main_site_insert_failed' ],
+		];
 	}
 }
