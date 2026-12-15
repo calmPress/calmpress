@@ -26,8 +26,8 @@ document.addEventListener( 'DOMContentLoaded', function () {
 		PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
 			.then( ( available ) => {
 				if ( ! available ) {
-					cp_$( '.webauthn-separator' ).hide();
-					cp_$( '.webauthn' ).hide();
+					cp_$( '.webauthn-separator' )?.hide();
+					cp_$( '.webauthn' )?.hide();
 				} 
 			})
 	}
@@ -35,6 +35,11 @@ document.addEventListener( 'DOMContentLoaded', function () {
     if (headingLink && headingLink.offsetHeight === 0) {
 		heading.setAttribute( 'aria-hidden', 'true' );
 		headingLink.style.margin = '0';
+	}
+
+	// Other login screens, such as password reset, have no sign-in form.
+	if ( ! document.getElementById( 'loginform' ) ) {
+		return;
 	}
 
     /**
@@ -97,7 +102,7 @@ document.addEventListener( 'DOMContentLoaded', function () {
         update_buttons_state();
     });
 
-    cp_$( '#webauthn_button' ).on( 'click', async function ( event ) {
+    cp_$( '#webauthn_button' )?.on( 'click', async function ( event ) {
         // Keep an indication that webauthn had been attempted in a cookie.
         const webauthn_intent_cookie_name = 'webauthn_attempted';
 
