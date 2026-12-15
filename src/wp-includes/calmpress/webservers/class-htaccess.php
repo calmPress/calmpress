@@ -95,6 +95,8 @@ class Htaccess {
 		RewriteRule (^|/)\. - [F]
 		RewriteRule ^{$site_prefix}wp-includes/.*\.php$ - [F]
 		RewriteRule ^{$site_prefix}wp-content/.*\.php$ - [F]
+		RewriteCond %{REQUEST_FILENAME} -f
+		RewriteRule ^{$site_prefix}wp-content/uploads/ - [H=default-handler]
 		HTACCESS );
 	}
 
