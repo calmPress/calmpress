@@ -884,7 +884,16 @@ switch ( $action ) {
 			}
 		}
 
-		if ( ! $user ) { // If not set to an error before.
+		/*
+		 * On subdirectory networks, the admin cookie covers the network base path,
+		 * including the login page.
+		 *
+		 * For the reauthentication page wait for the password submission because signing in with that cookie alone
+		 * would refresh the session as the dialog opens and dismiss the prompt without user input.
+		 */
+		$password_submitted = $http_post && ! empty( $_POST['pwd'] ) && is_string( $_POST['pwd'] );
+
+		if ( ! $user && ( ! $interim_login || $password_submitted ) ) {
 			// Use the account page as the activation redirect. A site-specific account page
 			// replaces it below after a single site invitation is successfully accepted.
 			add_action(
@@ -918,7 +927,7 @@ switch ( $action ) {
 
 		// wp_signon changes the session token at the cookie which invalidates
 		// nonces, therefor if reauth succeeded set the token to the original one.
-		if ( ! is_wp_error( $user ) && $interim_login && $session_token ) {
+		if ( $user instanceof WP_User && $interim_login && $session_token ) {
 
 			// Set the session token in the cookie back to original one.
 			wp_set_auth_cookie( $user->ID, true, '', $session_token );
@@ -958,12 +967,14 @@ switch ( $action ) {
 
 		// A successful first authentication which accepted a site invitation starts at that site's account page.
 		if (
-			! is_wp_error( $user ) &&
+			$user instanceof WP_User &&
 			$activation_site &&
 			is_user_member_of_blog( $user->ID, (int) $activation_site->blog_id )
 		) {
 			$redirect_to = $activation_site->admin_url( 'user-edit.php' );
 		}
+
+		$errors = is_wp_error( $user ) ? $user : new WP_Error();
 
 		/**
 		 * Filters the login redirect URL.
@@ -974,9 +985,9 @@ switch ( $action ) {
 		 * @param string           $requested_redirect_to The requested redirect destination URL passed as a parameter.
 		 * @param WP_User|WP_Error $user                  WP_User object if login was successful, WP_Error object otherwise.
 		 */
-		$redirect_to = apply_filters( 'login_redirect', $redirect_to, $requested_redirect_to, $user );
+		$redirect_to = apply_filters( 'login_redirect', $redirect_to, $requested_redirect_to, $user ?? $errors );
 
-		if ( ! is_wp_error( $user ) && ! $reauth ) {
+		if ( $user instanceof WP_User && ! $reauth ) {
 			if ( $interim_login ) {
 				$message       = '<p class="message">' . __( 'You have logged in successfully.' ) . '</p>';
 				$interim_login = 'success';
@@ -1022,7 +1033,6 @@ switch ( $action ) {
 			exit;
 		}
 
-		$errors = $user;
 		// Clear errors if loggedout is set.
 		if ( ! empty( $_GET['loggedout'] ) || $reauth ) {
 			$errors = new WP_Error();
