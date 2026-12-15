@@ -188,7 +188,7 @@ class Admin_Notices {
 				if ( 5.0 < $stats->miss_rate() && 10000 < $stats->hits() ) {
 					$msg = sprintf(
 						/* translators: 1: Openning link to opcache page, 2: Closing </a> */
-						esc_html__( 'The Opcode Cache has a poor performance, you should look for the reason in the %1$sOpcode Cache page%2$s and notify you server`s administrator.' ),
+						esc_html__( 'The Opcode Cache has a poor performance, you should look for the reason in the %1$sOpcode Cache page%2$s and notify your server`s administrator.' ),
 						'<a href="' . esc_url( admin_url( 'opcache.php' ) ) . '">',
 						'</a>'
 					);
