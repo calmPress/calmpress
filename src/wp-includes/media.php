@@ -4382,12 +4382,7 @@ function wp_plupload_default_settings() {
 		return;
 	}
 
-	$max_upload_size    = wp_max_upload_size();
-	$allowed_extensions = array_keys( get_allowed_mime_types() );
-	$extensions         = array();
-	foreach ( $allowed_extensions as $extension ) {
-		$extensions = array_merge( $extensions, explode( '|', $extension ) );
-	}
+	$max_upload_size = wp_max_upload_size();
 
 	/*
 	 * Since 4.9 the `runtimes` setting is hardcoded in our version of Plupload to `html5,html4`,
@@ -4398,7 +4393,6 @@ function wp_plupload_default_settings() {
 		'url'            => admin_url( 'async-upload.php', 'relative' ),
 		'filters'        => array(
 			'max_file_size' => $max_upload_size . 'b',
-			'mime_types'    => array( array( 'extensions' => implode( ',', $extensions ) ) ),
 		),
 	);
 
