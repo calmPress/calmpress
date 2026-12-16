@@ -3470,25 +3470,17 @@ function wp_filesize( $path ) {
 }
 
 /**
- * Retrieves the list of allowed mime types and file extensions.
+ * Retrieves the registered MIME types and file extensions after applying the upload_mimes filter.
  *
  * @since 2.8.6
+ * @since calmPress 1.0.0 Passes all registered MIME types to the filter.
  *
- * @param int|WP_User $user Optional. User to check. Defaults to current user.
- * @return string[] Array of mime types keyed by the file extension regex corresponding
- *                  to those types.
+ * @param int|WP_User|null $user Optional. User passed to the upload_mimes filter. Defaults to null.
+ *
+ * @return string[] MIME types keyed by file extension pattern.
  */
 function get_allowed_mime_types( $user = null ) {
 	$t = wp_get_mime_types();
-
-	unset( $t['swf'], $t['exe'] );
-	if ( function_exists( 'current_user_can' ) ) {
-		$unfiltered = $user ? user_can( $user, 'unfiltered_html' ) : current_user_can( 'unfiltered_html' );
-	}
-
-	if ( empty( $unfiltered ) ) {
-		unset( $t['htm|html'], $t['js'] );
-	}
 
 	/**
 	 * Filters the list of allowed mime types and file extensions.

@@ -611,21 +611,22 @@ class Tests_Post_Attachments extends WP_UnitTestCase {
 		}
 	}
 
-	public function test_upload_mimes_filter_is_applied() {
+	/**
+	 * Upload metadata identifies JPEG files even when a plugin limits allowed MIME types.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_wp_upload_bits_identifies_jpeg_with_filtered_upload_mimes(): void {
 		$filename = DIR_TESTDATA . '/images/test-image.jpg';
-		$contents = file_get_contents( $filename );
+		add_filter( 'upload_mimes', [ $this, 'disallow_jpg_mime_type' ] );
 
-		$upload = wp_upload_bits( wp_basename( $filename ), null, $contents );
-
-		$this->assertFalse( $upload['error'] );
-
-		add_filter( 'upload_mimes', array( $this, 'disallow_jpg_mime_type' ) );
-
-		$upload = wp_upload_bits( wp_basename( $filename ), null, $contents );
-
-		remove_filter( 'upload_mimes', array( $this, 'disallow_jpg_mime_type' ) );
-
-		$this->assertNotEmpty( $upload['error'] );
+		try {
+			$upload = wp_upload_bits( wp_basename( $filename ), null, file_get_contents( $filename ) );
+			$this->assertFalse( $upload['error'] );
+			$this->assertSame( 'image/jpeg', $upload['type'] );
+		} finally {
+			remove_filter( 'upload_mimes', [ $this, 'disallow_jpg_mime_type' ] );
+		}
 	}
 
 	public function allow_psd_mime_type( $mimes ) {

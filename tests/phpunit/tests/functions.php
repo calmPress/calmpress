@@ -640,13 +640,13 @@ class Tests_Functions extends WP_UnitTestCase {
 	}
 
 	/**
+	 * All registered MIME types are available unless a plugin filters them.
+	 *
+	 * @since calmPress 1.0.0
 	 * @ticket 21594
 	 */
 	public function test_get_allowed_mime_types() {
-		$mimes = get_allowed_mime_types();
-
-		$this->assertIsArray( $mimes );
-		$this->assertNotEmpty( $mimes );
+		$this->assertSame( wp_get_mime_types(), get_allowed_mime_types() );
 
 		add_filter( 'upload_mimes', '__return_empty_array' );
 		$mimes = get_allowed_mime_types();

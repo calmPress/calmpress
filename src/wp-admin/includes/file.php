@@ -645,6 +645,7 @@ function download_url( $url, $timeout = 300, $signature_verification = false ) {
 		}
 	}
 
+	// If the downloaded file still has a .tmp extension, try to replace it with one matching the response Content-Type.
 	$mime_type = wp_remote_retrieve_header( $response, 'content-type' );
 	if ( $mime_type && 'tmp' === pathinfo( $tmpfname, PATHINFO_EXTENSION ) ) {
 		$valid_mime_types = array_flip( get_allowed_mime_types() );
