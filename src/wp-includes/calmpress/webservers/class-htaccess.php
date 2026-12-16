@@ -96,7 +96,7 @@ class Htaccess {
 		RewriteRule ^{$site_prefix}wp-includes/.*\.php$ - [F]
 		RewriteRule ^{$site_prefix}wp-content/.*\.php$ - [F]
 		RewriteCond %{REQUEST_FILENAME} -f
-		RewriteRule ^wp-content/uploads/(.+\.(?i:html?|xhtml|svg|xml|m?js))$ - [E=CALMPRESS_MEDIA:\$1]
+		RewriteRule ^wp-content/uploads/(.+\.(?i:html?|xhtml|svgz?|xml|m?js))$ - [E=CALMPRESS_MEDIA:\$1]
 		RewriteCond %{ENV:CALMPRESS_MEDIA} !^$
 		RewriteRule ^wp-content/uploads/ wp-includes/cp-media.php [END,QSD]
 		RewriteCond %{REQUEST_FILENAME} -f

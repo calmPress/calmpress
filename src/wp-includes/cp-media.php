@@ -1,6 +1,6 @@
 <?php
 /**
- * Download handler for uploads that browsers could interpret as active content.
+ * Response handler for uploads that browsers could interpret as active content.
  *
  * @package calmPress
  * @since 1.0.0
@@ -37,7 +37,7 @@ if ( false === $file || ! str_starts_with( $file, $uploads . '/' ) ) {
 	exit;
 }
 
-$extensions = [ 'html', 'htm', 'xhtml', 'svg', 'xml', 'js', 'mjs' ];
+$extensions = [ 'html', 'htm', 'xhtml', 'svg', 'svgz', 'xml', 'js', 'mjs' ];
 
 if ( str_contains( substr( $file, strlen( $uploads ) ), '/.' ) || ! is_file( $file ) ) {
 	http_response_code( 404 );
@@ -58,10 +58,23 @@ if ( false === $stream ) {
 	exit;
 }
 
-// Send the download only after all request and file checks have passed.
-$filename = rawurlencode( basename( $relative_path ) );
-header( 'Content-Type: application/octet-stream' );
-header( "Content-Disposition: attachment; filename*=UTF-8''" . $filename );
+// Restrict SVG documents even when visitors open the image URL directly.
+$extension = strtolower( pathinfo( $relative_path, PATHINFO_EXTENSION ) );
+
+if ( 'svg' === $extension || 'svgz' === $extension ) {
+	header( 'Content-Type: image/svg+xml' );
+	header( 'Content-Disposition: inline' );
+	header( "Content-Security-Policy: sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:" );
+
+	if ( 'svgz' === $extension ) {
+		header( 'Content-Encoding: gzip' );
+	}
+} else {
+	$filename = rawurlencode( basename( $relative_path ) );
+	header( 'Content-Type: application/octet-stream' );
+	header( "Content-Disposition: attachment; filename*=UTF-8''" . $filename );
+}
+
 header( 'X-Content-Type-Options: nosniff' );
 header( 'Content-Length: ' . fstat( $stream )['size'] );
 
