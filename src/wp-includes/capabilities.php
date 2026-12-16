@@ -576,11 +576,8 @@ function map_meta_cap( $cap, $user_id, ...$args ) {
 			}
 			break;
 		case 'unfiltered_upload':
-			if ( defined( 'ALLOW_UNFILTERED_UPLOADS' ) && ALLOW_UNFILTERED_UPLOADS && ( ! is_multisite() || is_super_admin( $user_id ) ) ) {
-				$caps[] = $cap;
-			} else {
-				$caps[] = 'do_not_allow';
-			}
+			// Always deny this retired capability when plugins or themes check for it, even for super admins.
+			$caps[] = 'do_not_allow';
 			break;
 		case 'edit_css':
 		case 'unfiltered_html':
@@ -1310,9 +1307,6 @@ function sensative_capabilities( array $caps ): array {
 		'install_themes',
 		'switch_themes',
 		'update_themes',
-
-		// Unfiltered or unsafe operations
-		'unfiltered_upload',
 
 		// Comment and dashboard moderation
 		'moderate_comments',

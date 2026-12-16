@@ -613,7 +613,6 @@ function populate_roles() {
 	// Populate roles
 	populate_roles_160();
 	populate_roles_210();
-	populate_roles_230();
 	populate_roles_250();
 	populate_roles_260();
 	populate_roles_270();
@@ -759,19 +758,6 @@ function populate_roles_210() {
 	$role = get_role( 'contributor' );
 	if ( ! empty( $role ) ) {
 		$role->add_cap( 'delete_posts' );
-	}
-}
-
-/**
- * Create and modify WordPress roles for WordPress 2.3.
- *
- * @since 2.3.0
- */
-function populate_roles_230() {
-	$role = get_role( 'administrator' );
-
-	if ( ! empty( $role ) ) {
-		$role->add_cap( 'unfiltered_upload' );
 	}
 }
 

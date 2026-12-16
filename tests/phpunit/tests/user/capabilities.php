@@ -383,9 +383,6 @@ class Tests_User_Capabilities extends WP_UnitTestCase {
 	public function test_all_caps_of_users_are_being_tested() {
 		$caps = $this->getPrimitiveCapsAndRoles();
 
-		// `unfiltered_upload` is a special case.
-		$this->assertFalse( defined( 'ALLOW_UNFILTERED_UPLOADS' ) );
-
 		foreach ( self::$users as $role => $user ) {
 			if ( 'anonymous' === $role ) {
 				// The anonymous role does not exist.
@@ -396,11 +393,6 @@ class Tests_User_Capabilities extends WP_UnitTestCase {
 			}
 
 			$user_caps = $user->allcaps;
-
-			unset(
-				// `unfiltered_upload` is a special case.
-				$user_caps['unfiltered_upload']
-			);
 
 			$diff = array_diff( array_keys( $user_caps ), array_keys( $caps ) );
 
@@ -428,11 +420,6 @@ class Tests_User_Capabilities extends WP_UnitTestCase {
 			$actual['author'],
 			$actual['subscriber'],
 			$actual['contributor'],
-		);
-
-		unset(
-			// `unfiltered_upload` is a special case in the caps tests.
-			$expected['unfiltered_upload']
 		);
 
 		$expected = array_keys( $expected );
@@ -466,8 +453,9 @@ class Tests_User_Capabilities extends WP_UnitTestCase {
 		$expected = array_flip( $cases[1] );
 
 		unset(
-			// These primitive capabilities have a 'case' in `map_meta_cap()` but aren't meta capabilities:
+			// Retired capability.
 			$expected['unfiltered_upload'],
+			// These primitive capabilities have a 'case' in `map_meta_cap()` but aren't meta capabilities:
 			$expected['unfiltered_html'],
 			$expected['update_plugins'],
 			$expected['delete_plugins'],
@@ -662,16 +650,15 @@ class Tests_User_Capabilities extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Special case for unfiltered uploads.
+	 * A stored grant for the retired upload capability remains ineffective.
+	 *
+	 * @since calmPress 1.0.0
 	 */
-	public function test_unfiltered_upload_caps() {
-		$this->assertFalse( defined( 'ALLOW_UNFILTERED_UPLOADS' ) );
+	public function test_has_cap_denies_legacy_unfiltered_upload_grant(): void {
+		$user = self::factory()->user->create_and_get();
+		$user->add_cap( 'unfiltered_upload' );
 
-		// No-one should have this cap.
-		foreach ( self::$users as $role => $user ) {
-			$this->assertFalse( $user->has_cap( 'unfiltered_upload' ), "User with the {$role} role should not have the unfiltered_upload capability" );
-			$this->assertFalse( user_can( $user, 'unfiltered_upload' ), "User with the {$role} role should not have the unfiltered_upload capability" );
-		}
+		$this->assertFalse( $user->has_cap( 'unfiltered_upload' ) );
 	}
 
 	/**
@@ -773,8 +760,6 @@ class Tests_User_Capabilities extends WP_UnitTestCase {
 		$this->assertFalse( $user->has_cap( 'do_not_allow' ), 'Super Admins should not have the do_not_allow capability' );
 		$this->assertFalse( user_can( $user, 'do_not_allow' ), 'Super Admins should not have the do_not_allow capability' );
 
-		$this->assertFalse( defined( 'ALLOW_UNFILTERED_UPLOADS' ) );
-		$this->assertFalse( $user->has_cap( 'unfiltered_upload' ), 'Super Admins should not have the unfiltered_upload capability' );
 		$this->assertFalse( user_can( $user, 'unfiltered_upload' ), 'Super Admins should not have the unfiltered_upload capability' );
 	}
 
