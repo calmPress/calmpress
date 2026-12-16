@@ -43,7 +43,6 @@ if ( $_POST ) {
 		'menu_items',
 		'upload_space_check_disabled',
 		'blog_upload_space',
-		'upload_filetypes',
 		'first_post',
 		'first_page',
 		'first_comment',
@@ -201,16 +200,6 @@ if ( isset( $_GET['updated'] ) ) {
 						/* translators: Hidden accessibility text. */
 						_e( 'Size in megabytes' );
 						?>
-					</p>
-				</td>
-			</tr>
-
-			<tr>
-				<th scope="row"><label for="upload_filetypes"><?php _e( 'Upload file types' ); ?></label></th>
-				<td>
-					<input name="upload_filetypes" type="text" id="upload_filetypes" aria-describedby="upload-filetypes-desc" class="large-text" value="<?php echo esc_attr( get_site_option( 'upload_filetypes', 'jpg jpeg png gif' ) ); ?>" size="45" />
-					<p class="description" id="upload-filetypes-desc">
-						<?php _e( 'Allowed file types. Separate types by spaces.' ); ?>
 					</p>
 				</td>
 			</tr>

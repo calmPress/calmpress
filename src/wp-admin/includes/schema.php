@@ -1150,19 +1150,10 @@ We hope you enjoy your new site. Thanks!
 --The Team @ SITE_NAME'
 	);
 
-	$allowed_file_types = array();
-	$all_mime_types     = get_allowed_mime_types();
-
-	foreach ( $all_mime_types as $ext => $mime ) {
-		array_push( $allowed_file_types, ...explode( '|', $ext ) );
-	}
-	$upload_filetypes = array_unique( $allowed_file_types );
-
 	$sitemeta = array(
 		'site_name'                   => __( 'My Network' ),
 		'admin_email'                 => $email,
 		'admin_user_id'               => $site_user->ID,
-		'upload_filetypes'            => implode( ' ', $upload_filetypes ),
 		'blog_upload_space'           => 100,
 		'fileupload_maxk'             => 1500,
 		'site_admins'                 => $site_admins,

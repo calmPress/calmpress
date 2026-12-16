@@ -87,7 +87,6 @@ unset( $action );
 
 // Files.
 add_filter( 'wp_upload_bits', 'upload_is_file_too_big' );
-add_filter( 'upload_mimes', 'check_upload_mimes' );
 add_filter( 'upload_size_limit', 'upload_size_limit_filter' );
 add_action( 'upload_ui_over_quota', 'multisite_over_quota_message' );
 
