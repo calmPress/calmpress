@@ -156,11 +156,12 @@ function wp_tempnam( $filename = '', $dir = '' ) {
 }
 
 /**
- * Handle PHP uploads in WordPress, sanitizing file names, checking extensions for mime type,
+ * Handle PHP uploads in WordPress, sanitizing file names, identifying the MIME type,
  * and moving the file to the appropriate directory within the uploads directory.
  *
  * @access private
  * @since 4.0.0
+ * @since calmPress 1.0.0 Validates file types only when requested by the caller.
  *
  * @see wp_handle_upload_error
  *
@@ -184,8 +185,8 @@ function wp_tempnam( $filename = '', $dir = '' ) {
  *                                              `$_FILES[{form field}]['error']`.
  *     @type bool     $test_form                Whether to test that the `$_POST['action']` parameter is as expected.
  *     @type bool     $test_size                Whether to test that the file size is greater than zero bytes.
- *     @type bool     $test_type                Whether to test that the mime type of the file is as expected.
- *     @type string[] $mimes                    Array of allowed mime types keyed by their file extension regex.
+ *     @type bool     $test_type                Whether to validate the file type. Defaults to true when $mimes is supplied.
+ *     @type string[] $mimes                    Allowed MIME types keyed by their file extension regex.
  * }
  * @param string      $time      Time formatted in 'yyyy/mm'.
  * @param string      $action    Expected value for `$_POST['action']`.
@@ -307,13 +308,10 @@ function _wp_handle_upload( &$file, $overrides, $time, $action ) {
 		);
 	}
 
-	// All tests are on by default. Most can be turned off by $overrides[{test_name}] = false;
 	$test_form = isset( $overrides['test_form'] ) ? $overrides['test_form'] : true;
 	$test_size = isset( $overrides['test_size'] ) ? $overrides['test_size'] : true;
-
-	// If you override this, you must provide $ext and $type!!
-	$test_type = isset( $overrides['test_type'] ) ? $overrides['test_type'] : true;
-	$mimes     = isset( $overrides['mimes'] ) ? $overrides['mimes'] : null;
+	$mimes     = $overrides['mimes'] ?? null;
+	$test_type = $overrides['test_type'] ?? isset( $mimes );
 
 	// A correct form post will pass this test.
 	if ( $test_form && ( ! isset( $_POST['action'] ) || $_POST['action'] !== $action ) ) {
@@ -349,27 +347,29 @@ function _wp_handle_upload( &$file, $overrides, $time, $action ) {
 		return call_user_func_array( $upload_error_handler, array( &$file, $error_msg ) );
 	}
 
-	// A correct MIME type will pass this test. Override $mimes or use the upload_mimes filter.
+	if ( ! \calmpress\filesystem\Utils::is_allowed_upload_filename( $file['name'] ) ) {
+		return call_user_func_array( $upload_error_handler, [ &$file, __( 'This filename is reserved.' ) ] );
+	}
+
 	if ( $test_type ) {
-		$wp_filetype     = wp_check_filetype_and_ext( $file['tmp_name'], $file['name'], $mimes );
-		$ext             = empty( $wp_filetype['ext'] ) ? '' : $wp_filetype['ext'];
-		$type            = empty( $wp_filetype['type'] ) ? '' : $wp_filetype['type'];
-		$proper_filename = empty( $wp_filetype['proper_filename'] ) ? '' : $wp_filetype['proper_filename'];
+		$filetype = wp_check_filetype_and_ext( $file['tmp_name'], $file['name'], $mimes );
 
-		// Check to see if wp_check_filetype_and_ext() determined the filename was incorrect.
-		if ( $proper_filename ) {
-			$file['name'] = $proper_filename;
+		if ( empty( $filetype['type'] ) || empty( $filetype['ext'] ) ) {
+			return call_user_func_array( $upload_error_handler, [ &$file, __( 'Sorry, you are not allowed to upload this file type.' ) ] );
 		}
 
-		if ( ( ! $type || ! $ext ) && ! current_user_can( 'unfiltered_upload' ) ) {
-			return call_user_func_array( $upload_error_handler, array( &$file, __( 'Sorry, you are not allowed to upload this file type.' ) ) );
+		if ( ! empty( $filetype['proper_filename'] ) ) {
+			$file['name'] = $filetype['proper_filename'];
 		}
 
-		if ( ! $type ) {
-			$type = $file['type'];
-		}
-	} else {
+		$type = $filetype['type'];
+	} elseif ( isset( $overrides['test_type'] ) ) {
+		// An explicit false skips MIME detection as well as validation.
 		$type = '';
+	} else {
+		// By default, identify the file type for attachment metadata.
+		$filetype = wp_check_filetype( $file['name'], wp_get_mime_types() );
+		$type     = $filetype['type'] ?: 'application/octet-stream';
 	}
 
 	/*
@@ -382,6 +382,10 @@ function _wp_handle_upload( &$file, $overrides, $time, $action ) {
 	}
 
 	$filename = wp_unique_filename( $uploads['path'], $file['name'], $unique_filename_callback );
+
+	if ( ! \calmpress\filesystem\Utils::is_allowed_upload_filename( $filename ) ) {
+		return call_user_func_array( $upload_error_handler, [ &$file, __( 'This filename is reserved.' ) ] );
+	}
 
 	// Move the file to the uploads dir.
 	$new_file = $uploads['path'] . "/$filename";

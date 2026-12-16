@@ -18,6 +18,23 @@ namespace calmpress\filesystem;
 class Utils {
 
 	/**
+	 * Check whether an uploaded file can use the specified name.
+	 *
+	 * Filenames beginning with a dot and all case variants of wp-config.php are not allowed.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $filename Upload filename.
+	 *
+	 * @return bool Whether the filename is allowed.
+	 */
+	public static function is_allowed_upload_filename( string $filename ): bool {
+		$name = basename( str_replace( '\\', '/', $filename ) );
+
+		return ! str_starts_with( $name, '.' ) && 0 !== strcasecmp( $name, 'wp-config.php' );
+	}
+
+	/**
 	 * Generate a temporary path beside the destination file.
 	 *
 	 * @since 1.0.0

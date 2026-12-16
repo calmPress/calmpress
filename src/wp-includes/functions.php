@@ -2426,10 +2426,6 @@ function wp_unique_filename( $dir, $filename, $unique_filename_callback = null )
 			$filename = str_replace( "{$fname}{$ext}", "{$fname}-{$number}{$ext}", $filename );
 		}
 
-		/*
-		 * Get the mime type. Uploaded files were already checked with wp_check_filetype_and_ext()
-		 * in _wp_handle_upload(). Using wp_check_filetype() would be sufficient here.
-		 */
 		$file_type = wp_check_filetype( $filename );
 		$mime_type = $file_type['type'];
 
@@ -2709,6 +2705,7 @@ function _wp_check_existing_file_names( $filename, $files ) {
  * The permissions will be set on the new file automatically by this function.
  *
  * @since 2.0.0
+ * @since calmPress 1.0.0 Restricts uploads by filename and accepts all file types.
  *
  * @param string      $name       Filename.
  * @param null|string $deprecated Never used. Set to null.
@@ -2729,9 +2726,8 @@ function wp_upload_bits( $name, $deprecated, $bits, $time = null ) {
 		return array( 'error' => 'Empty filename' );
 	}
 
-	$wp_filetype = wp_check_filetype( $name );
-	if ( ! $wp_filetype['ext'] && ! current_user_can( 'unfiltered_upload' ) ) {
-		return array( 'error' => __( 'Sorry, you are not allowed to upload this file type.' ) );
+	if ( ! \calmpress\filesystem\Utils::is_allowed_upload_filename( $name ) ) {
+		return [ 'error' => __( 'This filename is reserved.' ) ];
 	}
 
 	$upload = wp_upload_dir( $time );
@@ -2765,7 +2761,13 @@ function wp_upload_bits( $name, $deprecated, $bits, $time = null ) {
 
 	$filename = wp_unique_filename( $upload['path'], $name );
 
-	$new_file = $upload['path'] . "/$filename";
+	if ( ! \calmpress\filesystem\Utils::is_allowed_upload_filename( $filename ) ) {
+		return [ 'error' => __( 'This filename is reserved.' ) ];
+	}
+
+	$wp_filetype = wp_check_filetype( $filename, wp_get_mime_types() );
+	$new_file    = $upload['path'] . "/$filename";
+
 	if ( ! wp_mkdir_p( dirname( $new_file ) ) ) {
 		if ( str_starts_with( $upload['basedir'], ABSPATH ) ) {
 			$error_path = str_replace( ABSPATH, '', $upload['basedir'] ) . $upload['subdir'];
@@ -2813,7 +2815,7 @@ function wp_upload_bits( $name, $deprecated, $bits, $time = null ) {
 		array(
 			'file'  => $new_file,
 			'url'   => $url,
-			'type'  => $wp_filetype['type'],
+			'type'  => $wp_filetype['type'] ?: 'application/octet-stream',
 			'error' => false,
 		),
 		'sideload'

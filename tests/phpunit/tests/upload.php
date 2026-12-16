@@ -1,4 +1,6 @@
 <?php
+require_once ABSPATH . 'wp-admin/includes/file.php';
+
 /**
  * @group upload
  * @group media
@@ -104,5 +106,109 @@ class Tests_Upload extends WP_UnitTestCase {
 		$this->assertSame( ABSPATH . 'wp-content/uploads' . $subdir, $info['path'] );
 		$this->assertSame( $subdir, $info['subdir'] );
 		$this->assertFalse( $info['error'] );
+	}
+
+	/**
+	 * Both upload APIs reject reserved names before filename sanitization.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_upload_apis_reject_reserved_names(): void {
+		foreach ( [ '.htaccess', '.hidden.txt', 'WP-CONFIG.PHP', 'wp-config.php', 'wp config.php' ] as $name ) {
+			$upload = wp_upload_bits( $name, null, 'sample' );
+			$this->assertNotEmpty( $upload['error'], $name );
+
+			$temp = wp_tempnam( 'upload-test' );
+			file_put_contents( $temp, 'sample' );
+
+			try {
+				$file   = [ 'name' => $name, 'tmp_name' => $temp, 'error' => 0 ];
+				$upload = wp_handle_sideload( $file, [ 'test_form' => false, 'test_type' => false ] );
+				$this->assertNotEmpty( $upload['error'], $name );
+			} finally {
+				unlink( $upload['file'] ?? $temp );
+			}
+		}
+	}
+
+	/**
+	 * A file with an unknown extension keeps its contents and receives a generic MIME type.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_wp_upload_bits_accepts_unknown_extension(): void {
+		$upload = wp_upload_bits( 'example.cpunknown', null, 'sample' );
+		$this->assertFalse( $upload['error'] );
+
+		try {
+			$this->assertSame( 'application/octet-stream', $upload['type'] );
+			$this->assertSame( 'sample', file_get_contents( $upload['file'] ) );
+		} finally {
+			unlink( $upload['file'] );
+		}
+	}
+
+	/**
+	 * Sideloads accept files with an extension outside the MIME mapping.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_wp_handle_sideload_accepts_unknown_extension(): void {
+		$temp = wp_tempnam( 'upload-test' );
+		file_put_contents( $temp, 'sample' );
+
+		try {
+			$file   = [ 'name' => 'example.cpunknown', 'tmp_name' => $temp, 'error' => 0 ];
+			$upload = wp_handle_sideload( $file, [ 'test_form' => false ] );
+			$this->assertSame( 'application/octet-stream', $upload['type'] );
+			$this->assertSame( 'sample', file_get_contents( $upload['file'] ) );
+		} finally {
+			unlink( $upload['file'] ?? $temp );
+		}
+	}
+
+	/**
+	 * Plugins can restrict uploads to their own MIME list or request standard validation.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_wp_handle_sideload_respects_type_overrides(): void {
+		$images = [ 'mimes' => [ 'png' => 'image/png' ] ];
+		$temp   = wp_tempnam( 'upload-test' );
+		file_put_contents( $temp, 'Plain text sample.' );
+
+		try {
+			$file   = [ 'name' => 'sample.txt', 'tmp_name' => $temp, 'error' => 0 ];
+			$upload = wp_handle_sideload( $file, $images + [ 'test_form' => false ] );
+			$this->assertNotEmpty( $upload['error'] );
+
+			$file['name'] = 'sample.cpunknown';
+			$upload       = wp_handle_sideload( $file, [ 'test_form' => false, 'test_type' => true ] );
+			$this->assertNotEmpty( $upload['error'] );
+
+			$upload = wp_handle_sideload( $file, $images + [ 'test_form' => false, 'test_type' => false ] );
+			$this->assertSame( '', $upload['type'] );
+			$this->assertFileExists( $upload['file'] );
+		} finally {
+			unlink( $upload['file'] ?? $temp );
+		}
+	}
+
+	/**
+	 * A file matching the plugin's MIME list retains its type.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_wp_handle_sideload_accepts_plugin_allowed_type(): void {
+		$temp = wp_tempnam( 'upload-test' );
+		file_put_contents( $temp, 'Plain text sample.' );
+
+		try {
+			$file   = [ 'name' => 'sample.txt', 'tmp_name' => $temp, 'error' => 0 ];
+			$upload = wp_handle_sideload( $file, [ 'test_form' => false, 'mimes' => [ 'txt' => 'text/plain' ] ] );
+			$this->assertSame( 'text/plain', $upload['type'] );
+		} finally {
+			unlink( $upload['file'] ?? $temp );
+		}
 	}
 }

@@ -48,6 +48,20 @@ class WP_Test_Filesystem_Utils extends PHPUnit\Framework\TestCase {
 	}
 
 	/**
+	 * The upload filename check rejects dotfiles and wp-config.php regardless of case.
+	 *
+	 * @since 1.0.0
+	 */
+	public function test_is_allowed_upload_filename_checks_the_basename(): void {
+		$this->assertFalse( Utils::is_allowed_upload_filename( '.htaccess' ) );
+		$this->assertFalse( Utils::is_allowed_upload_filename( 'uploads/.hidden.txt' ) );
+		$this->assertFalse( Utils::is_allowed_upload_filename( 'wp-config.php' ) );
+		$this->assertFalse( Utils::is_allowed_upload_filename( 'uploads\\Wp-Config.PHP' ) );
+		$this->assertTrue( Utils::is_allowed_upload_filename( 'wp-config.php.txt' ) );
+		$this->assertTrue( Utils::is_allowed_upload_filename( 'photo.jpg' ) );
+	}
+
+	/**
 	 * New and existing files receive the supplied contents and explicit permissions.
 	 *
 	 * @since calmPress 1.0.0
