@@ -30,8 +30,7 @@ if ( $_POST ) {
 	check_admin_referer( 'siteoptions' );
 
 	$checked_options = array(
-		'menu_items'                  => array(),
-		'upload_space_check_disabled' => 1,
+		'menu_items' => array(),
 	);
 	foreach ( $checked_options as $option_name => $option_unchecked_value ) {
 		if ( ! isset( $_POST[ $option_name ] ) ) {
@@ -41,8 +40,6 @@ if ( $_POST ) {
 
 	$options = array(
 		'menu_items',
-		'upload_space_check_disabled',
-		'blog_upload_space',
 		'first_post',
 		'first_page',
 		'first_comment',
@@ -50,7 +47,6 @@ if ( $_POST ) {
 		'first_comment_author',
 		'welcome_email',
 		'welcome_user_email',
-		'fileupload_maxk',
 		'WPLANG',
 		'first_comment_email',
 	);
@@ -181,49 +177,6 @@ if ( isset( $_GET['updated'] ) ) {
 				</td>
 			</tr>
 		</table>
-		<h2><?php _e( 'Upload Settings' ); ?></h2>
-		<table class="form-table" role="presentation">
-			<tr>
-				<th scope="row"><?php _e( 'Site upload space' ); ?></th>
-				<td>
-					<label><input type="checkbox" id="upload_space_check_disabled" name="upload_space_check_disabled" value="0"<?php checked( (bool) get_site_option( 'upload_space_check_disabled' ), false ); ?> />
-						<?php
-						printf(
-							/* translators: %s: Number of megabytes to limit uploads to. */
-							__( 'Limit total size of files uploaded to %s MB' ),
-							'</label><label><input name="blog_upload_space" type="number" min="0" style="width: 100px" id="blog_upload_space" aria-describedby="blog-upload-space-desc" value="' . esc_attr( get_site_option( 'blog_upload_space', 100 ) ) . '" />'
-						);
-						?>
-					</label><br />
-					<p class="screen-reader-text" id="blog-upload-space-desc">
-						<?php
-						/* translators: Hidden accessibility text. */
-						_e( 'Size in megabytes' );
-						?>
-					</p>
-				</td>
-			</tr>
-
-			<tr>
-				<th scope="row"><label for="fileupload_maxk"><?php _e( 'Max upload file size' ); ?></label></th>
-				<td>
-					<?php
-						printf(
-							/* translators: %s: File size in kilobytes. */
-							__( '%s KB' ),
-							'<input name="fileupload_maxk" type="number" min="0" style="width: 100px" id="fileupload_maxk" aria-describedby="fileupload-maxk-desc" value="' . esc_attr( get_site_option( 'fileupload_maxk', 300 ) ) . '" />'
-						);
-						?>
-					<p class="screen-reader-text" id="fileupload-maxk-desc">
-						<?php
-						/* translators: Hidden accessibility text. */
-						_e( 'Size in kilobytes' );
-						?>
-					</p>
-				</td>
-			</tr>
-		</table>
-
 		<?php
 		$languages    = get_available_languages();
 		$translations = wp_get_available_translations();

@@ -491,13 +491,23 @@ class Tests_Multisite_Network extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Test the default behavior of upload_size_limit_filter.
-	 * If any default option is changed, the function returns the min value between the
-	 * parameter passed and the `fileupload_maxk` site option (1500Kb by default)
+	 * Checks that disabling quotas preserves the server's upload limit.
 	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_upload_size_limit_filter_with_quotas_disabled() {
+		add_filter( 'site_option_upload_space_check_disabled', '__return_true' );
+		$this->assertSame( 64 * MB_IN_BYTES, upload_size_limit_filter( 64 * MB_IN_BYTES ) );
+	}
+
+	/**
+	 * Checks that enabled quotas cap uploads at the network file size limit.
+	 *
+	 * @since calmPress 1.0.0
 	 * @ticket 55926
 	 */
 	public function test_upload_size_limit_filter() {
+		add_filter( 'site_option_upload_space_check_disabled', '__return_false' );
 		$return = upload_size_limit_filter( 1499 * KB_IN_BYTES );
 		$this->assertSame( 1499 * KB_IN_BYTES, $return );
 		$return = upload_size_limit_filter( 1501 * KB_IN_BYTES );
@@ -507,10 +517,12 @@ class Tests_Multisite_Network extends WP_UnitTestCase {
 	/**
 	 * Test if upload_size_limit_filter behaves as expected when the `fileupload_maxk` is 0 or an empty string.
 	 *
+	 * @since calmPress 1.0.0
 	 * @ticket 55926
 	 * @dataProvider data_upload_size_limit_filter_empty_fileupload_maxk
 	 */
 	public function test_upload_size_limit_filter_empty_fileupload_maxk( $callable_set_fileupload_maxk ) {
+		add_filter( 'site_option_upload_space_check_disabled', '__return_false' );
 		add_filter( 'site_option_fileupload_maxk', $callable_set_fileupload_maxk );
 		$return = upload_size_limit_filter( 1500 );
 		$this->assertSame( 0, $return );
