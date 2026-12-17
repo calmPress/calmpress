@@ -76,13 +76,11 @@ if ( ! isset( $current_site ) || ! isset( $current_blog ) ) {
 
 	$bootstrap_result = ms_load_current_site_and_network( $domain, $path, is_subdomain_install() );
 
-	if ( true === $bootstrap_result ) {
-		// `$current_blog` and `$current_site` are now populated.
+	if ( 404 === $bootstrap_result ) {
+		http_response_code( 404 );
+		exit;
 	} elseif ( false === $bootstrap_result ) {
 		ms_not_installed( $domain, $path );
-	} else {
-		header( 'Location: ' . $bootstrap_result );
-		exit;
 	}
 	unset( $bootstrap_result );
 

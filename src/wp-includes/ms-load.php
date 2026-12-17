@@ -231,11 +231,8 @@ function get_site_by_path( $domain, $path, $segments = null ) {
  * If a network and site are found, a `true` response will be returned so that the
  * request can continue.
  *
- * If neither a network or site is found, `false` or a URL string will be returned
- * so that either an error can be shown or a redirect can occur.
- *
  * @since 4.6.0
- * @since calmPress 1.0.0 Supports localized subsite addresses.
+ * @since calmPress 1.0.0 Supports localized subsite addresses and returns 404 for unknown sites.
  * @access private
  *
  * @global WP_Network $current_site The current network.
@@ -246,9 +243,7 @@ function get_site_by_path( $domain, $path, $segments = null ) {
  * @param bool   $subdomain Optional. Whether a subdomain (true) or subdirectory (false) configuration.
  *                          Default false.
  *
- * @return bool|string True if bootstrap successfully populated `$current_blog` and `$current_site`.
- *                     False if bootstrap could not be properly completed.
- *                     Redirect URL if parts exist, but the request as a whole can not be fulfilled.
+ * @return bool|int True on success, false if the network is unavailable, or 404 for an unknown site.
  */
 function ms_load_current_site_and_network( $domain, $path, $subdomain = false ) {
 	global $current_site, $current_blog;
@@ -371,10 +366,6 @@ function ms_load_current_site_and_network( $domain, $path, $subdomain = false ) 
 
 	// No site has been found, bail.
 	if ( empty( $current_blog ) ) {
-		// We're going to redirect to the network URL, with some possible modifications.
-		$scheme      = is_ssl() ? 'https' : 'http';
-		$destination = "$scheme://{$current_site->domain}{$current_site->path}";
-
 		/**
 		 * Fires when a network can be determined but a site cannot.
 		 *
@@ -389,28 +380,7 @@ function ms_load_current_site_and_network( $domain, $path, $subdomain = false ) 
 		 */
 		do_action( 'ms_site_not_found', $current_site, $domain, $path );
 
-		if ( $subdomain && ! defined( 'NOBLOGREDIRECT' ) ) {
-			// For a "subdomain" installation, redirect to the signup form specifically.
-			;
-		} elseif ( $subdomain ) {
-			/*
-			 * For a "subdomain" installation, the NOBLOGREDIRECT constant
-			 * can be used to avoid a redirect to the signup form.
-			 * Using the ms_site_not_found action is preferred to the constant.
-			 */
-			if ( '%siteurl%' !== NOBLOGREDIRECT ) {
-				$destination = NOBLOGREDIRECT;
-			}
-		} elseif ( 0 === strcasecmp( $current_site->domain, $domain ) ) {
-			/*
-			 * If the domain we were searching for matches the network's domain,
-			 * it's no use redirecting back to ourselves -- it'll cause a loop.
-			 * As we couldn't find a site, we're simply not installed.
-			 */
-			return false;
-		}
-
-		return $destination;
+		return 404;
 	}
 
 	// Figure out the current network's main site.

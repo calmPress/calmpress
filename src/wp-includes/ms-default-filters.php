@@ -56,7 +56,6 @@ add_filter( 'update_blog_metadata_cache', 'wp_check_site_meta_support_prefilter'
 add_action( 'signup_hidden_fields', 'signup_nonce_fields' );
 
 // Template.
-add_action( 'template_redirect', 'maybe_redirect_404' );
 add_filter( 'allowed_redirect_hosts', 'redirect_this_site' );
 
 // Administration.

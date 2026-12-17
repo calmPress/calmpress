@@ -346,6 +346,25 @@ class Tests_Multisite_Bootstrap extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Verify that an unknown subdomain on an existing network returns 404.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_ms_load_current_site_and_network_returns_404_for_unknown_subdomain(): void {
+		global $current_blog, $current_site;
+
+		$original_blog = $current_blog;
+		$original_site = $current_site;
+
+		try {
+			$this->assertSame( 404, ms_load_current_site_and_network( 'missing.wordpress.org', '/', true ) );
+		} finally {
+			$current_blog = $original_blog;
+			$current_site = $original_site;
+		}
+	}
+
+	/**
 	 * Verify the bootstrap resolves raw UTF-8 and lowercase escapes to the stored site.
 	 *
 	 * @since calmPress 1.0.0

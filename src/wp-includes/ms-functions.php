@@ -1328,33 +1328,12 @@ function signup_nonce_fields() {
 }
 
 /**
- * Corrects 404 redirects when NOBLOGREDIRECT is defined.
+ * Provides a no-op callback for plugins that register maybe_redirect_404() on template_redirect.
  *
  * @since MU (3.0.0)
+ * @since calmPress 1.0.0 Retained for plugin compatibility.
  */
-function maybe_redirect_404() {
-	if ( is_main_site() && is_404() && defined( 'NOBLOGREDIRECT' ) ) {
-		/**
-		 * Filters the redirect URL for 404s on the main site.
-		 *
-		 * The filter is only evaluated if the NOBLOGREDIRECT constant is defined.
-		 *
-		 * @since 3.0.0
-		 *
-		 * @param string $no_blog_redirect The redirect URL defined in NOBLOGREDIRECT.
-		 */
-		$destination = apply_filters( 'blog_redirect_404', NOBLOGREDIRECT );
-
-		if ( $destination ) {
-			if ( '%siteurl%' === $destination ) {
-				$destination = network_home_url();
-			}
-
-			wp_redirect( $destination );
-			exit;
-		}
-	}
-}
+function maybe_redirect_404() {}
 
 /**
  * Adds a new user to a blog by visiting /newbloguser/{key}/.
