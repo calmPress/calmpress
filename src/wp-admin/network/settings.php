@@ -45,8 +45,6 @@ if ( $_POST ) {
 		'first_comment',
 		'first_comment_url',
 		'first_comment_author',
-		'welcome_email',
-		'welcome_user_email',
 		'WPLANG',
 		'first_comment_email',
 	);
@@ -98,27 +96,6 @@ if ( isset( $_GET['updated'] ) ) {
 		<?php wp_nonce_field( 'siteoptions' ); ?>
 		<h2><?php _e( 'New Site Settings' ); ?></h2>
 		<table class="form-table" role="presentation">
-
-			<tr>
-				<th scope="row"><label for="welcome_email"><?php _e( 'Welcome Email' ); ?></label></th>
-				<td>
-					<textarea name="welcome_email" id="welcome_email" aria-describedby="welcome-email-desc" rows="5" cols="45" class="large-text">
-<?php echo esc_textarea( get_site_option( 'welcome_email' ) ); ?></textarea>
-					<p class="description" id="welcome-email-desc">
-						<?php _e( 'The welcome email sent to new site owners.' ); ?>
-					</p>
-				</td>
-			</tr>
-			<tr>
-				<th scope="row"><label for="welcome_user_email"><?php _e( 'Welcome User Email' ); ?></label></th>
-				<td>
-					<textarea name="welcome_user_email" id="welcome_user_email" aria-describedby="welcome-user-email-desc" rows="5" cols="45" class="large-text">
-<?php echo esc_textarea( get_site_option( 'welcome_user_email' ) ); ?></textarea>
-					<p class="description" id="welcome-user-email-desc">
-						<?php _e( 'The welcome email sent to new users.' ); ?>
-					</p>
-				</td>
-			</tr>
 			<tr>
 				<th scope="row"><label for="first_post"><?php _e( 'First Post' ); ?></label></th>
 				<td>

@@ -1132,24 +1132,6 @@ function populate_network_meta( $network_id, array $meta = array() ) {
 		$site_admins = get_site_option( 'site_admins' );
 	}
 
-	/* translators: Do not translate USERNAME, SITE_NAME, BLOG_URL, PASSWORD: those are placeholders. */
-	$welcome_email = __(
-		'Howdy EMAIL,
-
-Your new SITE_NAME site has been successfully set up at:
-BLOG_URL
-
-You can log in to the administrator account with the following information:
-
-Email: EMAIL
-Password: PASSWORD
-Log in here: BLOG_URLwp-login.php
-
-We hope you enjoy your new site. Thanks!
-
---The Team @ SITE_NAME'
-	);
-
 	$sitemeta = array(
 		'site_name'                   => __( 'My Network' ),
 		'admin_email'                 => $email,
@@ -1159,7 +1141,6 @@ We hope you enjoy your new site. Thanks!
 		'site_admins'                 => $site_admins,
 		'allowedthemes'               => $allowed_themes,
 		'calmpress_wpmu_upgrade_site' => calmpress_version(),
-		'welcome_email'               => $welcome_email,
 		/* translators: %s: Site link. */
 		'first_post'                  => __( 'Welcome to %s. This is your first post. Edit or delete it, then start writing!' ),
 		// @todo - Network admins should have a method of editing the network siteurl (used for cookie hash).

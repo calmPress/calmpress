@@ -15,9 +15,6 @@
 
 add_action( 'init', 'ms_subdomain_constants' );
 
-// Functions.
-add_filter( 'site_option_welcome_user_email', 'welcome_user_msg_filter' );
-
 // Users.
 add_action( 'init', 'maybe_add_existing_user_to_blog' );
 add_filter( 'sanitize_user', 'strtolower' );
