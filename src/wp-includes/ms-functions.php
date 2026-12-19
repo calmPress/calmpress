@@ -1262,28 +1262,6 @@ function force_ssl_content( $force = null ) {
 }
 
 /**
- * Formats a URL to use https.
- *
- * Useful as a filter.
- *
- * @since 2.8.5
- *
- * @param string $url URL.
- * @return string URL with https as the scheme.
- */
-function filter_SSL( $url ) {  // phpcs:ignore WordPress.NamingConventions.ValidFunctionName.FunctionNameInvalid
-	if ( ! is_string( $url ) ) {
-		return get_bloginfo( 'url' ); // Return home site URL with proper scheme.
-	}
-
-	if ( force_ssl_content() ) {
-		$url = set_url_scheme( $url, 'https' );
-	}
-
-	return $url;
-}
-
-/**
  * Schedules update of the network-wide counts for the current network.
  *
  * @since 3.1.0
