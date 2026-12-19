@@ -71,7 +71,7 @@ function wp_signon( $credentials = array(), $secure_cookie = '' ) {
 	do_action_ref_array( 'wp_authenticate', array( &$credentials['user_login'], &$credentials['user_password'] ) );
 
 	if ( '' === $secure_cookie ) {
-		$secure_cookie = is_ssl();
+		$secure_cookie = true;
 	}
 
 	/**

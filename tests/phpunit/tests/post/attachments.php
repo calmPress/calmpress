@@ -447,59 +447,6 @@ class Tests_Post_Attachments extends WP_UnitTestCase {
 	/**
 	 * @ticket 15928
 	 */
-	public function test_wp_get_attachment_url_should_not_force_https_when_current_page_is_non_ssl_and_siteurl_is_non_ssl() {
-		$siteurl = get_option( 'home' );
-		update_option( 'home', set_url_scheme( $siteurl, 'http' ) );
-
-		$filename = DIR_TESTDATA . '/images/test-image.jpg';
-		$contents = file_get_contents( $filename );
-
-		$upload = wp_upload_bits( wp_basename( $filename ), null, $contents );
-		$this->assertEmpty( $upload['error'] );
-
-		// Set attachment ID.
-		$attachment_id = $this->_make_attachment( $upload );
-
-		$_SERVER['HTTPS'] = 'off';
-
-		$url = wp_get_attachment_url( $attachment_id );
-
-		$this->assertSame( 'http', parse_url( $url, PHP_URL_SCHEME ) );
-	}
-
-	/**
-	 * @ticket 15928
-	 *
-	 * Canonical siteurl is non-SSL, but SSL support is available/optional.
-	 */
-	public function test_wp_get_attachment_url_should_force_https_with_https_on_same_host_when_siteurl_is_non_ssl_but_ssl_is_available() {
-		$siteurl = get_option( 'home' );
-		update_option( 'home', set_url_scheme( $siteurl, 'http' ) );
-
-		$filename = ( DIR_TESTDATA . '/images/test-image.jpg' );
-		$contents = file_get_contents( $filename );
-
-		$upload = wp_upload_bits( wp_basename( $filename ), null, $contents );
-		$this->assertEmpty( $upload['error'] );
-
-		// Set attachment ID.
-		$attachment_id = $this->_make_attachment( $upload );
-
-		$_SERVER['HTTPS'] = 'on';
-
-		// Ensure that server host matches the host of wp_upload_dir().
-		$upload_dir           = wp_upload_dir();
-		$_SERVER['HTTP_HOST'] = parse_url( $upload_dir['baseurl'], PHP_URL_HOST );
-
-		// Test that wp_get_attachemt_url returns with https scheme.
-		$url = wp_get_attachment_url( $attachment_id );
-
-		$this->assertSame( 'https', parse_url( $url, PHP_URL_SCHEME ) );
-	}
-
-	/**
-	 * @ticket 15928
-	 */
 	public function test_wp_get_attachment_url_with_https_on_same_host_when_siteurl_is_https() {
 		$siteurl = get_option( 'home' );
 		update_option( 'home', set_url_scheme( $siteurl, 'https' ) );
@@ -523,30 +470,6 @@ class Tests_Post_Attachments extends WP_UnitTestCase {
 		$url = wp_get_attachment_url( $attachment_id );
 
 		$this->assertSame( 'https', parse_url( $url, PHP_URL_SCHEME ) );
-	}
-
-	/**
-	 * @ticket 15928
-	 */
-	public function test_wp_get_attachment_url_should_not_force_https_when_administering_over_https_but_siteurl_is_not_https() {
-		$siteurl = get_option( 'home' );
-		update_option( 'home', set_url_scheme( $siteurl, 'http' ) );
-
-		$filename = ( DIR_TESTDATA . '/images/test-image.jpg' );
-		$contents = file_get_contents( $filename );
-
-		$upload = wp_upload_bits( wp_basename( $filename ), null, $contents );
-		$this->assertEmpty( $upload['error'] );
-
-		// Set attachment ID.
-		$attachment_id = $this->_make_attachment( $upload );
-
-		$_SERVER['HTTPS'] = 'on';
-		set_current_screen( 'dashboard' );
-
-		$url = wp_get_attachment_url( $attachment_id );
-
-		$this->assertSame( set_url_scheme( $url, 'http' ), $url );
 	}
 
 	/**

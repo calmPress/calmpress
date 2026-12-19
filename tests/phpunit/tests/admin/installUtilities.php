@@ -16,6 +16,93 @@ require_once ABSPATH . 'wp-admin/includes/install-utilities.php';
 class Tests_Installation_Utilities extends PHPUnit\Framework\TestCase {
 
 	/**
+	 * Checks how the installer interprets the HTTPS server variable.
+	 *
+	 * @since calmPress 1.0.0
+	 * @dataProvider data_is_installation_request_https
+	 *
+	 * @covers ::is_installation_request_https
+	 */
+	public function test_is_installation_request_https( $value, $expected ) {
+		$server = $_SERVER;
+
+		try {
+			$_SERVER['HTTPS'] = $value;
+
+			$this->assertSame( $expected, is_installation_request_https() );
+		} finally {
+			$_SERVER = $server;
+		}
+	}
+
+	/**
+	 * Supplies server HTTPS values for the installer.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function data_is_installation_request_https() {
+		return array(
+			array(
+				'on',
+				true,
+			),
+			array(
+				'ON',
+				true,
+			),
+			array(
+				'1',
+				true,
+			),
+			array(
+				'off',
+				false,
+			),
+			array(
+				'OFF',
+				false,
+			),
+		);
+	}
+
+	/**
+	 * Checks the HTTPS port fallback during installation.
+	 *
+	 * @since calmPress 1.0.0
+	 * @covers ::is_installation_request_https
+	 */
+	public function test_is_installation_request_https_by_port() {
+		$server = $_SERVER;
+
+		try {
+			unset( $_SERVER['HTTPS'] );
+			$_SERVER['SERVER_PORT'] = '443';
+
+			$this->assertTrue( is_installation_request_https() );
+		} finally {
+			$_SERVER = $server;
+		}
+	}
+
+	/**
+	 * Checks that the installer rejects requests without HTTPS indicators.
+	 *
+	 * @since calmPress 1.0.0
+	 * @covers ::is_installation_request_https
+	 */
+	public function test_is_installation_request_https_with_no_value() {
+		$server = $_SERVER;
+
+		try {
+			unset( $_SERVER['HTTPS'], $_SERVER['SERVER_PORT'] );
+
+			$this->assertFalse( is_installation_request_https() );
+		} finally {
+			$_SERVER = $server;
+		}
+	}
+
+	/**
 	 * Configuration contents reflect the selected standalone or network layout.
 	 *
 	 * @since calmPress 1.0.0

@@ -40,7 +40,7 @@ class Safe_Mode {
 	 * @since 1.0.0
 	 */
 	protected static function set_safe_mode_cookie() {
-		setcookie( self::ACTIVATION_NAME, 1, 0, COOKIEPATH, COOKIE_DOMAIN, is_ssl() );
+		setcookie( self::ACTIVATION_NAME, 1, 0, COOKIEPATH, COOKIE_DOMAIN, true );
 	}
 
 	/**
@@ -50,7 +50,7 @@ class Safe_Mode {
 	 * @since 1.0.0
 	 */
 	protected static function clear_safe_mode_cookie() {
-		setcookie( self::ACTIVATION_NAME, 1, time() - 1000, COOKIEPATH, COOKIE_DOMAIN, is_ssl() );
+		setcookie( self::ACTIVATION_NAME, 1, time() - 1000, COOKIEPATH, COOKIE_DOMAIN, true );
 	}
 
 	/**

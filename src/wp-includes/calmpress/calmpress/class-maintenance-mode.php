@@ -227,7 +227,7 @@ class Maintenance_Mode {
 	 * @since 1.0.0
 	 */
 	protected static function set_bypass_cookie() {
-		setcookie( self::BYPASS_NAME, self::bypass_code(), 0, COOKIEPATH, COOKIE_DOMAIN, is_ssl() );
+		setcookie( self::BYPASS_NAME, self::bypass_code(), 0, COOKIEPATH, COOKIE_DOMAIN, true );
 	}
 
 	/**

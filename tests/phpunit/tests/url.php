@@ -24,64 +24,9 @@ class Tests_URL extends WP_UnitTestCase {
 	}
 
 	/**
-	 * @dataProvider data_is_ssl
+	 * Checks admin URLs for different paths.
 	 *
-	 * @covers ::is_ssl
-	 */
-	public function test_is_ssl( $value, $expected ) {
-		$_SERVER['HTTPS'] = $value;
-
-		$is_ssl = is_ssl();
-		$this->assertSame( $expected, $is_ssl );
-	}
-
-	public function data_is_ssl() {
-		return array(
-			array(
-				'on',
-				true,
-			),
-			array(
-				'ON',
-				true,
-			),
-			array(
-				'1',
-				true,
-			),
-			array(
-				'off',
-				false,
-			),
-			array(
-				'OFF',
-				false,
-			),
-		);
-	}
-
-	/**
-	 * @covers ::is_ssl
-	 */
-	public function test_is_ssl_by_port() {
-		unset( $_SERVER['HTTPS'] );
-		$_SERVER['SERVER_PORT'] = '443';
-
-		$is_ssl = is_ssl();
-		$this->assertTrue( $is_ssl );
-	}
-
-	/**
-	 * @covers ::is_ssl
-	 */
-	public function test_is_ssl_with_no_value() {
-		unset( $_SERVER['HTTPS'] );
-
-		$is_ssl = is_ssl();
-		$this->assertFalse( $is_ssl );
-	}
-
-	/**
+	 * @since calmPress 1.0.0
 	 * @dataProvider data_admin_urls
 	 *
 	 * @param string $url      Test URL.
@@ -90,16 +35,9 @@ class Tests_URL extends WP_UnitTestCase {
 	 * @covers ::admin_url
 	 */
 	public function test_admin_url( $url, $expected ) {
-		$siteurl_http   = get_option( 'home' );
-		$admin_url_http = admin_url( $url );
+		$base = set_url_scheme( get_option( 'home' ), 'https' );
 
-		$_SERVER['HTTPS'] = 'on';
-
-		$siteurl_https   = set_url_scheme( $siteurl_http, 'https' );
-		$admin_url_https = admin_url( $url );
-
-		$this->assertSame( $siteurl_http . $expected, $admin_url_http );
-		$this->assertSame( $siteurl_https . $expected, $admin_url_https );
+		$this->assertSame( $base . $expected, admin_url( $url ) );
 	}
 
 	public function data_admin_urls() {
@@ -152,6 +90,9 @@ class Tests_URL extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Checks home URLs for different paths.
+	 *
+	 * @since calmPress 1.0.0
 	 * @dataProvider data_home_urls
 	 *
 	 * @param string $url      Test URL.
@@ -160,16 +101,9 @@ class Tests_URL extends WP_UnitTestCase {
 	 * @covers ::home_url
 	 */
 	public function test_home_url( $url, $expected ) {
-		$homeurl_http  = get_option( 'home' );
-		$home_url_http = home_url( $url );
+		$base = set_url_scheme( get_option( 'home' ), 'https' );
 
-		$_SERVER['HTTPS'] = 'on';
-
-		$homeurl_https  = set_url_scheme( $homeurl_http, 'https' );
-		$home_url_https = home_url( $url );
-
-		$this->assertSame( $homeurl_http . $expected, $home_url_http );
-		$this->assertSame( $homeurl_https . $expected, $home_url_https );
+		$this->assertSame( $base . $expected, home_url( $url ) );
 	}
 
 	public function data_home_urls() {
@@ -222,78 +156,26 @@ class Tests_URL extends WP_UnitTestCase {
 	}
 
 	/**
-	 * @covers ::home_url
+	 * Checks that runtime URLs use HTTPS behind a TLS-terminating proxy.
+	 *
+	 * @since calmPress 1.0.0
 	 */
-	public function test_home_url_from_admin() {
-		// Pretend to be in the site admin.
-		set_current_screen( 'dashboard' );
-		$home       = get_option( 'home' );
-		$home_https = str_replace( 'http://', 'https://', $home );
-
-		// is_ssl() should determine the scheme in the admin.
-		$_SERVER['HTTPS'] = 'on';
-		$this->assertSame( $home_https, home_url() );
-
+	public function test_is_ssl_behind_proxy(): void {
 		$_SERVER['HTTPS'] = 'off';
-		$this->assertSame( $home, home_url() );
 
-		// is_ssl() should determine the scheme on front end too.
-		set_current_screen( 'front' );
-		$this->assertSame( $home, home_url() );
+		$this->assertTrue( is_ssl() );
 
-		$_SERVER['HTTPS'] = 'on';
-		$this->assertSame( $home_https, home_url() );
-
-		// Test with https in home.
-		update_option( 'home', set_url_scheme( $home, 'https' ) );
-
-		// Pretend to be in the site admin.
-		set_current_screen( 'dashboard' );
-		$home = get_option( 'home' );
-
-		// home_url() should return whatever scheme is set in the home option when in the admin.
-		$_SERVER['HTTPS'] = 'on';
-		$this->assertSame( $home, home_url() );
-
-		$_SERVER['HTTPS'] = 'off';
-		$this->assertSame( $home, home_url() );
-
-		// If not in the admin, is_ssl() should determine the scheme unless https hard-coded in home.
-		set_current_screen( 'front' );
-		$this->assertSame( $home, home_url() );
-		$_SERVER['HTTPS'] = 'on';
-		$this->assertSame( $home, home_url() );
-		$_SERVER['HTTPS'] = 'off';
-		$this->assertSame( $home, home_url() );
-
-		update_option( 'home', set_url_scheme( $home, 'http' ) );
+		foreach ( [ 'dashboard', 'front' ] as $screen ) {
+			set_current_screen( $screen );
+			$this->assertStringStartsWith( 'https://', home_url() );
+			$this->assertStringStartsWith( 'https://', network_home_url() );
+		}
 	}
 
 	/**
-	 * @covers ::network_home_url
-	 */
-	public function test_network_home_url_from_admin() {
-		// Pretend to be in the site admin.
-		set_current_screen( 'dashboard' );
-		$home       = network_home_url();
-		$home_https = str_replace( 'http://', 'https://', $home );
-
-		// is_ssl() should determine the scheme in the admin.
-		$this->assertStringStartsWith( 'http://', $home );
-		$_SERVER['HTTPS'] = 'on';
-		$this->assertSame( $home_https, network_home_url() );
-
-		$_SERVER['HTTPS'] = 'off';
-		$this->assertSame( $home, network_home_url() );
-
-		// is_ssl() should determine the scheme on front end too.
-		set_current_screen( 'front' );
-		$this->assertSame( $home, network_home_url() );
-		$_SERVER['HTTPS'] = 'on';
-		$this->assertSame( $home_https, network_home_url() );
-	}
-
-	/**
+	 * Checks the default HTTPS scheme and explicit scheme overrides.
+	 *
+	 * @since calmPress 1.0.0
 	 * @covers ::set_url_scheme
 	 */
 	public function test_set_url_scheme() {
@@ -335,12 +217,12 @@ class Tests_URL extends WP_UnitTestCase {
 			$this->assertSame( $https_links[ $i ], set_url_scheme( $link ) );
 
 			$_SERVER['HTTPS'] = 'off';
-			$this->assertSame( $http_links[ $i ], set_url_scheme( $link ) );
+			$this->assertSame( $https_links[ $i ], set_url_scheme( $link ) );
 
-			$this->assertSame( $http_links[ $i ], set_url_scheme( $link, 'admin' ) );
-			$this->assertSame( $http_links[ $i ], set_url_scheme( $link, 'login_post' ) );
-			$this->assertSame( $http_links[ $i ], set_url_scheme( $link, 'login' ) );
-			$this->assertSame( $http_links[ $i ], set_url_scheme( $link, 'rpc' ) );
+			$this->assertSame( $https_links[ $i ], set_url_scheme( $link, 'admin' ) );
+			$this->assertSame( $https_links[ $i ], set_url_scheme( $link, 'login_post' ) );
+			$this->assertSame( $https_links[ $i ], set_url_scheme( $link, 'login' ) );
+			$this->assertSame( $https_links[ $i ], set_url_scheme( $link, 'rpc' ) );
 
 			++$i;
 		}

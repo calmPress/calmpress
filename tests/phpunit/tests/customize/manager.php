@@ -2248,14 +2248,13 @@ class Tests_WP_Customize_Manager extends WP_UnitTestCase {
 	 */
 	public function test_get_allowed_urls() {
 		$wp_customize = new WP_Customize_Manager();
-		$this->assertFalse( is_ssl() );
 		$this->assertFalse( $wp_customize->is_cross_domain() );
 		$allowed = $wp_customize->get_allowed_urls();
-		$this->assertSame( $allowed, array( home_url( '/', 'http' ) ) );
+		$this->assertSame( $allowed, array( home_url( '/', 'https' ) ) );
 
 		add_filter( 'customize_allowed_urls', array( $this, 'filter_customize_allowed_urls' ) );
 		$allowed = $wp_customize->get_allowed_urls();
-		$this->assertSameSets( $allowed, array( 'http://headless.example.com/', home_url( '/', 'http' ) ) );
+		$this->assertSameSets( $allowed, array( 'http://headless.example.com/', home_url( '/', 'https' ) ) );
 	}
 
 	/**

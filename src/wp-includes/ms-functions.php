@@ -1276,7 +1276,7 @@ function filter_SSL( $url ) {  // phpcs:ignore WordPress.NamingConventions.Valid
 		return get_bloginfo( 'url' ); // Return home site URL with proper scheme.
 	}
 
-	if ( force_ssl_content() && is_ssl() ) {
+	if ( force_ssl_content() ) {
 		$url = set_url_scheme( $url, 'https' );
 	}
 

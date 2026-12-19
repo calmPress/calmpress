@@ -1028,13 +1028,8 @@ if ( ! function_exists( 'wp_parse_auth_cookie' ) ) :
 					$cookie_name = LOGGED_IN_COOKIE;
 					break;
 				default:
-					if ( is_ssl() ) {
-						$cookie_name = SECURE_AUTH_COOKIE;
-						$scheme      = 'secure_auth';
-					} else {
-						$cookie_name = AUTH_COOKIE;
-						$scheme      = 'auth';
-					}
+					$cookie_name = SECURE_AUTH_COOKIE;
+					$scheme      = 'secure_auth';
 			}
 
 			if ( empty( $_COOKIE[ $cookie_name ] ) ) {
@@ -1065,7 +1060,7 @@ if ( ! function_exists( 'wp_set_auth_cookie' ) ) :
 	 * @param int         $user_id  User ID.
 	 * @param bool        $remember Whether to remember the user.
 	 * @param bool|string $secure   Whether the auth cookie should only be sent over HTTPS. Default is an empty
-	 *                              string which means the value of `is_ssl()` will be used.
+	 *                              string which defaults to HTTPS.
 	 * @param string      $token    Optional. User's session token to use for this cookie.
 	 */
 	function wp_set_auth_cookie( $user_id, $remember = false, $secure = '', $token = '' ) {
@@ -1088,11 +1083,10 @@ if ( ! function_exists( 'wp_set_auth_cookie' ) ) :
 		$expire = $expiration + ( 12 * HOUR_IN_SECONDS );
 
 		if ( '' === $secure ) {
-			$secure = is_ssl();
+			$secure = true;
 		}
 
-		// Front-end cookie is secure when the auth cookie is secure and the site's home URL uses HTTPS.
-		$secure_logged_in_cookie = $secure && 'https' === parse_url( get_option( 'home' ), PHP_URL_SCHEME );
+		$secure_logged_in_cookie = $secure;
 
 		/**
 		 * Filters whether the auth cookie should only be sent over HTTPS.
@@ -1276,27 +1270,14 @@ if ( ! function_exists( 'auth_redirect' ) ) :
 	 * @since 1.5.0
 	 */
 	function auth_redirect() {
-		$secure = is_ssl();
-
 		/**
-		 * Filters whether to use a secure authentication redirect.
+		 * Preserves the authentication redirect filter for plugins that hook into it.
 		 *
 		 * @since 3.1.0
 		 *
-		 * @param bool $secure Whether to use a secure authentication redirect. Default false.
+		 * @param bool $secure Whether to use a secure authentication redirect. Default true.
 		 */
-		$secure = apply_filters( 'secure_auth_redirect', $secure );
-
-		// If https is required and request is http, redirect.
-		if ( $secure && ! is_ssl() && str_contains( $_SERVER['REQUEST_URI'], 'wp-admin' ) ) {
-			if ( str_starts_with( $_SERVER['REQUEST_URI'], 'http' ) ) {
-				wp_redirect( set_url_scheme( $_SERVER['REQUEST_URI'], 'https' ) );
-				exit;
-			} else {
-				wp_redirect( 'https://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] );
-				exit;
-			}
-		}
+		apply_filters( 'secure_auth_redirect', true );
 
 		/**
 		 * Filters the authentication redirect scheme.

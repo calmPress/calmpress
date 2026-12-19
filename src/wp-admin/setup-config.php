@@ -508,7 +508,7 @@ if ( '' !== $language ) {
 }
 
 // Reject HTTP before showing setup forms or accepting connection credentials.
-if ( ! is_ssl() ) {
+if ( ! is_installation_request_https() ) {
 	wp_die(
 		esc_html__( 'This site is not currently being accessed over HTTPS. HTTPS is required to install calmPress.' ),
 		esc_html__( 'HTTPS required' ),

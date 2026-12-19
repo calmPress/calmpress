@@ -2885,7 +2885,7 @@ function wp_ajax_parse_embed() {
 		$wp_embed->usecache = false;
 	}
 
-	if ( is_ssl() && str_starts_with( $url, 'http://' ) ) {
+	if ( str_starts_with( $url, 'http://' ) ) {
 		/*
 		 * Admin is ssl and the user pasted non-ssl URL.
 		 * Check if the provider supports ssl embeds and use that for the preview.
@@ -2944,8 +2944,8 @@ function wp_ajax_parse_embed() {
 		$parsed = $styles . $html . $scripts;
 	}
 
-	if ( ! empty( $no_ssl_support ) || ( is_ssl() && ( preg_match( '%<(iframe|script|embed) [^>]*src="http://%', $parsed ) ||
-		preg_match( '%<link [^>]*href="http://%', $parsed ) ) ) ) {
+	if ( ! empty( $no_ssl_support ) || preg_match( '%<(iframe|script|embed) [^>]*src="http://%', $parsed ) ||
+		preg_match( '%<link [^>]*href="http://%', $parsed ) ) {
 		// Admin is ssl and the embed is not. Iframes, scripts, and other "active content" will be blocked.
 		wp_send_json_error(
 			array(

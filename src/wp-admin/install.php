@@ -20,6 +20,9 @@ require_once dirname( __DIR__ ) . '/wp-load.php';
 /** Load WordPress Administration Upgrade API */
 require_once ABSPATH . 'wp-admin/includes/upgrade.php';
 
+/** Load shared installer utilities. */
+require_once ABSPATH . 'wp-admin/includes/install-utilities.php';
+
 /** Load WordPress Translation Install API */
 require_once ABSPATH . 'wp-admin/includes/translation-install.php';
 
@@ -264,7 +267,7 @@ if ( ! file_exists( WP_CONTENT_DIR . '/db.php' ) ) {
 }
 
 // CalmPress requires HTTPS for every installation, including local development sites.
-if ( ! is_ssl() ) {
+if ( ! is_installation_request_https() ) {
 	$errors[] = esc_html__( 'This site is not currently being accessed over HTTPS. HTTPS is required to install calmPress.' );
 }
 

@@ -11,6 +11,29 @@ declare(strict_types=1);
 use calmpress\webservers\Htaccess;
 
 /**
+ * Checks whether the web server reports HTTPS for the installation request.
+ *
+ * @since calmPress 1.0.0
+ *
+ * @return bool Whether the request uses HTTPS.
+ */
+function is_installation_request_https(): bool {
+	if ( isset( $_SERVER['HTTPS'] ) ) {
+		if ( 'on' === strtolower( $_SERVER['HTTPS'] ) ) {
+			return true;
+		}
+
+		if ( '1' === (string) $_SERVER['HTTPS'] ) {
+			return true;
+		}
+	} elseif ( isset( $_SERVER['SERVER_PORT'] ) && ( '443' === (string) $_SERVER['SERVER_PORT'] ) ) {
+		return true;
+	}
+
+	return false;
+}
+
+/**
  * Build installation cookie options with the supplied expiration,
  * this installation's admin path, and Secure, HttpOnly, and SameSite attributes.
  *

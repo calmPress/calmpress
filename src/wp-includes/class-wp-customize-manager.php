@@ -4504,23 +4504,12 @@ class WP_Customize_Manager {
 	/**
 	 * Gets URLs allowed to be previewed.
 	 *
-	 * If the front end and the admin are served from the same domain, load the
-	 * preview over ssl if the Customizer is being loaded over ssl. This avoids
-	 * insecure content warnings. This is not attempted if the admin and front end
-	 * are on different domains to avoid the case where the front end doesn't have
-	 * ssl certs. Domain mapping plugins can allow other urls in these conditions
-	 * using the customize_allowed_urls filter.
-	 *
 	 * @since 4.7.0
 	 *
 	 * @return array Allowed URLs.
 	 */
 	public function get_allowed_urls() {
 		$allowed_urls = array( home_url( '/' ) );
-
-		if ( is_ssl() && ! $this->is_cross_domain() ) {
-			$allowed_urls[] = home_url( '/', 'https' );
-		}
 
 		/**
 		 * Filters the list of URLs allowed to be clicked and followed in the Customizer preview.

@@ -1279,36 +1279,16 @@ function wp_installing( $is_installing = null ) {
 }
 
 /**
- * Determines if SSL is used.
+ * Reports HTTPS support to plugins and themes.
  *
  * @since 2.6.0
  * @since 4.6.0 Moved from functions.php to load.php.
- * @since calmPress 1.0.0 Check also the site URL.
+ * @since calmPress 1.0.0 Always returns true because calmPress requires HTTPS.
  *
- * @return bool True if SSL, otherwise false.
+ * @return bool Always true.
  */
 function is_ssl() {
-	if ( isset( $_SERVER['HTTPS'] ) ) {
-		if ( 'on' === strtolower( $_SERVER['HTTPS'] ) ) {
-			return true;
-		}
-
-		if ( '1' === (string) $_SERVER['HTTPS'] ) {
-			return true;
-		}
-	} elseif ( isset( $_SERVER['SERVER_PORT'] ) && ( '443' === (string) $_SERVER['SERVER_PORT'] ) ) {
-		return true;
-	}
-
-	// When site is not installed yet this might be called while deceding what to do next,
-	// and not all the code and DB might be available yet. 
-	if ( ! function_exists( 'apply_filters' ) ) {
-		return false;
-	}
-
-	// The site might be behind a proxy which terminates HTTPS and communicate with the "app server"
-	// over HTTP so look also if the site is configured to be HTTPS.
-	return 'https' === parse_url( get_option( 'home' ), PHP_URL_SCHEME );
+	return true;
 }
 
 /**

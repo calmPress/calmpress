@@ -713,7 +713,7 @@ switch ( $action ) {
 
 		if ( isset( $_GET['key'] ) && isset( $_GET['email'] ) ) {
 			$value = sprintf( '%s:%s', wp_unslash( $_GET['email'] ), wp_unslash( $_GET['key'] ) );
-			setcookie( $rp_cookie, $value, 0, $rp_path, COOKIE_DOMAIN, is_ssl(), true );
+			setcookie( $rp_cookie, $value, 0, $rp_path, COOKIE_DOMAIN, true, true );
 
 			wp_safe_redirect( remove_query_arg( array( 'key', 'email' ) ) );
 			exit;
@@ -728,7 +728,7 @@ switch ( $action ) {
 		}
 
 		if ( ! $user || is_wp_error( $user ) ) {
-			setcookie( $rp_cookie, ' ', time() - YEAR_IN_SECONDS, $rp_path, COOKIE_DOMAIN, is_ssl(), true );
+			setcookie( $rp_cookie, ' ', time() - YEAR_IN_SECONDS, $rp_path, COOKIE_DOMAIN, true, true );
 
 			if ( $user && $user->get_error_code() === 'expired_key' ) {
 				wp_redirect( site_url( 'wp-login.php?action=lostpassword&error=expiredkey' ) );

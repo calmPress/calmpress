@@ -120,6 +120,18 @@ class Tests_Auth extends WP_UnitTestCase {
 		parent::tear_down();
 	}
 
+	/**
+	 * Checks that authentication defaults to the secure cookie behind a TLS-terminating proxy.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_wp_validate_auth_cookie_uses_secure_cookie_behind_proxy(): void {
+		$_SERVER['HTTPS']             = 'off';
+		$_COOKIE[ SECURE_AUTH_COOKIE ] = wp_generate_auth_cookie( self::$user_id, time() + HOUR_IN_SECONDS, 'secure_auth' );
+
+		$this->assertSame( self::$user_id, wp_validate_auth_cookie() );
+	}
+
 	public function test_auth_cookie_valid() {
 		$cookie = wp_generate_auth_cookie( self::$user_id, time() + 3600, 'auth' );
 		$this->assertSame( self::$user_id, wp_validate_auth_cookie( $cookie, 'auth' ) );

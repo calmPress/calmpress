@@ -137,7 +137,6 @@ class WP_Debug_Data {
 	private static function get_wp_core(): array {
 		// Save few function calls.
 		$permalink_structure    = get_option( 'permalink_structure' );
-		$is_ssl                 = is_ssl();
 		$is_multisite           = is_multisite();
 		$default_comment_status = get_option( 'default_comment_status' );
 		$environment_type       = wp_get_environment_type();
@@ -183,11 +182,6 @@ class WP_Debug_Data {
 				'label' => __( 'Permalink structure' ),
 				'value' => $permalink_structure,
 				'debug' => $permalink_structure,
-			),
-			'https_status'           => array(
-				'label' => __( 'Is this site using HTTPS?' ),
-				'value' => $is_ssl ? __( 'Yes' ) : __( 'No' ),
-				'debug' => $is_ssl,
 			),
 			'multisite'              => array(
 				'label' => __( 'Is this a multisite?' ),
