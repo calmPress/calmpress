@@ -21,6 +21,7 @@ class WP_oEmbed_Controller {
 	 * Register the oEmbed REST API route.
 	 *
 	 * @since 4.4.0
+	 * @since calmPress 1.0.0 Defaults proxy URLs to HTTPS.
 	 */
 	public function register_routes() {
 		/**
@@ -70,10 +71,13 @@ class WP_oEmbed_Controller {
 					'permission_callback' => array( $this, 'get_proxy_item_permissions_check' ),
 					'args'                => array(
 						'url'       => array(
-							'description' => 'The URL of the resource for which to fetch oEmbed data.',
-							'required'    => true,
-							'type'        => 'string',
-							'format'      => 'uri',
+							'description'       => 'The URL of the resource for which to fetch oEmbed data.',
+							'required'          => true,
+							'type'              => 'string',
+							'format'            => 'uri',
+							'sanitize_callback' => static function ( $url ) {
+								return sanitize_url( WP_Embed::default_embed_scheme( $url ) );
+							},
 						),
 						'format'    => array(
 							'description' => 'The oEmbed format to use.',
@@ -158,16 +162,16 @@ class WP_oEmbed_Controller {
 	 * Returns the JSON object for the proxied item.
 	 *
 	 * @since 4.8.0
+	 * @since calmPress 1.0.0 Initializes the script registry for classic embed previews.
 	 *
 	 * @see WP_oEmbed::get_html()
 	 * @global WP_Embed   $wp_embed   WordPress Embed object.
-	 * @global WP_Scripts $wp_scripts
 	 *
 	 * @param WP_REST_Request $request Full data about the request.
 	 * @return object|WP_Error oEmbed response data or WP_Error on failure.
 	 */
 	public function get_proxy_item( $request ) {
-		global $wp_embed, $wp_scripts;
+		global $wp_embed;
 
 		$args = $request->get_params();
 
@@ -206,6 +210,7 @@ class WP_oEmbed_Controller {
 
 			if ( $html ) {
 				// Check if any scripts were enqueued by the shortcode, and include them in the response.
+				$wp_scripts       = wp_scripts();
 				$enqueued_scripts = array();
 
 				foreach ( $wp_scripts->queue as $script ) {

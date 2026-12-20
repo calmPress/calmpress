@@ -18,7 +18,8 @@ EmbedUrl = View.extend(/** @lends wp.media.view.EmbedUrl.prototype */{
 	className: 'embed-url',
 
 	events: {
-		'input': 'url'
+		'input': 'url',
+		'change': 'url'
 	},
 
 	initialize: function() {
@@ -62,8 +63,16 @@ EmbedUrl = View.extend(/** @lends wp.media.view.EmbedUrl.prototype */{
 	},
 
 	url: function( event ) {
-		var url = event.target.value || '';
-		this.model.set( 'url', url.trim() );
+		var field = event.target,
+			url = field.value.trim();
+
+		// Allow the user to finish typing the scheme before adding HTTPS.
+		if ( url && ! /^[a-z][a-z0-9+.-]*:(?![0-9])/i.test( url ) && ( url.includes( '.' ) || event.type === 'change' ) ) {
+			url = 'https://' + url.replace( /^\/\//, '' );
+			field.value = url;
+		}
+
+		this.model.set( 'url', url );
 	}
 });
 

@@ -107,6 +107,29 @@ CAP;
 		$this->reset_high_priority_element_flag();
 	}
 
+	/**
+	 * Tests that external media sources default to HTTPS and retain URL parameters.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_media_insert_source_url_defaults_to_https() {
+		$source = 'example.org/photo.jpg?width=640&height=480';
+
+		$this->assertSame( 'https://' . $source, media_insert_source_url( $source ) );
+		$this->assertSame( 'https://' . $source, media_insert_source_url( '//' . $source ) );
+		$this->assertSame( 'https://' . $source, media_insert_source_url( 'https://' . $source ) );
+	}
+
+	/**
+	 * Tests that media URLs retain an explicitly supplied scheme.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_media_insert_source_url_preserves_scheme() {
+		$this->assertSame( 'http://example.org/photo.jpg', media_insert_source_url( 'http://example.org/photo.jpg' ) );
+		$this->assertSame( 'ftp://example.org/song.mp3', media_insert_source_url( 'ftp://example.org/song.mp3' ) );
+	}
+
 	public function test_img_caption_shortcode_added() {
 		global $shortcode_tags;
 		$this->assertSame( 'img_caption_shortcode', $shortcode_tags['caption'] );

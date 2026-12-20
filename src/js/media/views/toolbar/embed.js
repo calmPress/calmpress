@@ -26,7 +26,7 @@ Embed = Select.extend(/** @lends wp.media.view.Toolbar.Embed.prototype */{
 
 	refresh: function() {
 		var url = this.controller.state().props.get('url');
-		this.get('select').model.set( 'disabled', ! url || url === 'http://' );
+		this.get('select').model.set( 'disabled', ! url || /^https?:\/\/$/i.test( url ) );
 		/**
 		 * call 'refresh' directly on the parent class
 		 */

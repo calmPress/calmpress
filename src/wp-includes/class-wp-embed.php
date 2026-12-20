@@ -175,11 +175,37 @@ class WP_Embed {
 	}
 
 	/**
+	 * Adds HTTPS to an embed address supplied without a scheme.
+	 *
+	 * @since calmPress 1.0.0
+	 *
+	 * @param string $url Embed address.
+	 *
+	 * @return string Embed address with the default scheme applied.
+	 */
+	public static function default_embed_scheme( string $url ): string {
+		$url = trim( $url );
+
+		if ( str_starts_with( $url, '//' ) ) {
+			return 'https:' . $url;
+		}
+
+		// Only add a scheme to addresses starting with a domain name.
+		if ( preg_match( '~^[^/:?#\s]+\.[^/:?#\s]+(?:[/:?#]|$)~', $url ) ) {
+			return 'https://' . $url;
+		}
+
+		return $url;
+	}
+
+	/**
 	 * The do_shortcode() callback function.
 	 *
 	 * Attempts to convert a URL into embed HTML. Starts by checking the URL against the regex of
 	 * the registered embed handlers. If none of the regex matches and it's enabled, then the URL
 	 * will be given to the WP_oEmbed class.
+	 *
+	 * @since calmPress 1.0.0 Defaults embed addresses to HTTPS.
 	 *
 	 * @param array  $attr {
 	 *     Shortcode attributes. Optional.
@@ -198,6 +224,7 @@ class WP_Embed {
 			$url = $attr['src'];
 		}
 
+		$url            = self::default_embed_scheme( $url );
 		$this->last_url = $url;
 
 		if ( empty( $url ) ) {

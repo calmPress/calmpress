@@ -150,15 +150,14 @@ class Tests_Widgets_wpWidgetMediaImage extends WP_UnitTestCase {
 		$result   = $widget->update( $expected, $instance );
 		$this->assertSame( $expected, $result );
 
-		// Should filter invalid attachment url.
+		// Default to HTTPS when the URL has no scheme.
 		$result = $widget->update(
 			array(
-				'url' => 'not_a_url',
+				'url' => 'example.org/media.jpg',
 			),
 			$instance
 		);
-		$this->assertNotSame( $result, $instance );
-		$this->assertStringStartsWith( 'http://', $result['url'] );
+		$this->assertSame( 'https://example.org/media.jpg', $result['url'] );
 
 		// Should return valid attachment title.
 		$expected = array(
@@ -289,15 +288,14 @@ class Tests_Widgets_wpWidgetMediaImage extends WP_UnitTestCase {
 		$result   = $widget->update( $expected, $instance );
 		$this->assertSame( $expected, $result );
 
-		// Should filter invalid link url.
+		// Default to HTTPS when the URL has no scheme.
 		$result = $widget->update(
 			array(
-				'link_url' => 'not_a_url',
+				'link_url' => 'example.org/page',
 			),
 			$instance
 		);
-		$this->assertNotSame( $result, $instance );
-		$this->assertStringStartsWith( 'http://', $result['link_url'] );
+		$this->assertSame( 'https://example.org/page', $result['link_url'] );
 
 		// Should return valid image classes.
 		$expected = array(

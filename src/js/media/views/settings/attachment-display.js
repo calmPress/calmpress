@@ -76,7 +76,7 @@ AttachmentDisplay = Settings.extend(/** @lends wp.media.view.Settings.Attachment
 			} else if ( 'file' === linkTo ) {
 				$input.val( attachment.get('url') );
 			} else if ( ! this.model.get('linkUrl') ) {
-				$input.val('http://');
+				$input.val('https://');
 			}
 
 			$input.prop( 'readonly', 'custom' !== linkTo );

@@ -854,6 +854,29 @@ function media_upload_form_handler() {
 }
 
 /**
+ * Defaults external media URLs to HTTPS when the scheme is omitted.
+ *
+ * @since calmPress 1.0.0
+ *
+ * @param string $url Media URL.
+ *
+ * @return string Media URL with a scheme.
+ */
+function media_insert_source_url( string $url ): string {
+	$url = trim( $url );
+
+	if ( '' === $url || preg_match( '/^[a-z][a-z0-9+.-]*:(?![0-9])/i', $url ) ) {
+		return $url;
+	}
+
+	if ( str_starts_with( $url, '//' ) ) {
+		return 'https:' . $url;
+	}
+
+	return 'https://' . $url;
+}
+
+/**
  * Handles the process of uploading media.
  *
  * @since 2.5.0
@@ -877,11 +900,7 @@ function wp_media_upload_handler() {
 	}
 
 	if ( ! empty( $_POST['insertonlybutton'] ) ) {
-		$src = $_POST['src'];
-
-		if ( ! empty( $src ) && ! strpos( $src, '://' ) ) {
-			$src = "http://$src";
-		}
+		$src = media_insert_source_url( $_POST['src'] );
 
 		if ( isset( $_POST['media_type'] ) && 'image' !== $_POST['media_type'] ) {
 			$title = esc_html( wp_unslash( $_POST['title'] ) );
@@ -2404,7 +2423,12 @@ function media_upload_type_url_form( $type = null, $errors = null, $id = null ) 
 		if ( jQuery('table.describe').hasClass('not-image') )
 			return;
 
-		var t = addExtImage, src = document.forms[0].src.value;
+		var t = addExtImage, field = document.forms[0].src, src = field.value.trim();
+
+		if ( src && ! /^[a-z][a-z0-9+.-]*:(?![0-9])/i.test( src ) ) {
+			src = 'https://' + src.replace( /^\/\//, '' );
+			field.value = src;
+		}
 
 		if ( ! src ) {
 			t.resetImageData();

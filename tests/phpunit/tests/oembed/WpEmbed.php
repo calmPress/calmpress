@@ -324,6 +324,19 @@ class Tests_WP_Embed extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests the URL supplied to embed handlers for shortcode content and src attributes.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_shortcode_defaults_to_https() {
+		$this->wp_embed->register_handler( 'example', '#example[.]org/#', [ $this, '_embed_handler_callback' ], 10 );
+
+		$this->assertSame( 'Embedded https://example.org/video', $this->wp_embed->shortcode( [], 'example.org/video' ) );
+		$this->assertSame( 'Embedded https://example.org/video', $this->wp_embed->shortcode( [ 'src' => '//example.org/video' ] ) );
+		$this->assertSame( 'Embedded http://example.org/video', $this->wp_embed->shortcode( [], 'http://example.org/video' ) );
+	}
+
+	/**
 	 * @group external-http
 	 */
 	public function test_shortcode_should_get_url_from_src_attribute() {

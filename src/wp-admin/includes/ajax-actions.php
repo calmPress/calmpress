@@ -2494,11 +2494,7 @@ function wp_ajax_send_link_to_editor() {
 		wp_send_json_error();
 	}
 
-	if ( ! strpos( $src, '://' ) ) {
-		$src = 'http://' . $src;
-	}
-
-	$src = sanitize_url( $src );
+	$src = sanitize_url( media_insert_source_url( $src ) );
 	if ( ! $src ) {
 		wp_send_json_error();
 	}

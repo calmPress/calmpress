@@ -263,6 +263,7 @@ abstract class WP_Widget_Media extends WP_Widget {
 	 * @since 4.8.0
 	 * @since 5.9.0 Renamed `$instance` to `$old_instance` to match parent class
 	 *              for PHP 8 named parameter support.
+	 * @since calmPress 1.0.0 Defaults media widget URLs to HTTPS.
 	 *
 	 * @see WP_Widget::update()
 	 * @see WP_REST_Request::has_valid_params()
@@ -293,7 +294,18 @@ abstract class WP_Widget_Media extends WP_Widget {
 				continue;
 			}
 
-			$value = rest_sanitize_value_from_schema( $value, $field_schema );
+			if ( 'uri' === ( $field_schema['format'] ?? '' ) ) {
+				// sanitize_url() uses HTTPS by default when it is the first allowed protocol.
+				$protocols = wp_allowed_protocols();
+
+				if ( in_array( 'https', $protocols, true ) ) {
+					array_unshift( $protocols, 'https' );
+				}
+
+				$value = sanitize_url( $value, $protocols );
+			} else {
+				$value = rest_sanitize_value_from_schema( $value, $field_schema );
+			}
 
 			// @codeCoverageIgnoreStart
 			if ( is_wp_error( $value ) ) {

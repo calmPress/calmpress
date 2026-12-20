@@ -554,7 +554,7 @@ class Test_oEmbed_Controller extends WP_UnitTestCase {
 	public function test_proxy_with_valid_oembed_provider() {
 		wp_set_current_user( self::$editor );
 		$request = new WP_REST_Request( 'GET', '/oembed/1.0/proxy' );
-		$request->set_param( 'url', 'https://www.youtube.com/watch?v=' . self::YOUTUBE_VIDEO_ID );
+		$request->set_param( 'url', 'www.youtube.com/watch?v=' . self::YOUTUBE_VIDEO_ID );
 		$request->set_param( 'maxwidth', 456 );
 		$request->set_param( 'maxheight', 789 );
 		$request->set_param( '_wpnonce', wp_create_nonce( 'wp_rest' ) );
@@ -566,7 +566,7 @@ class Test_oEmbed_Controller extends WP_UnitTestCase {
 		rest_get_server()->dispatch( $request );
 		$this->assertSame( 1, $this->request_count );
 
-		// Rest with another user should also be cached.
+		// An explicit HTTPS URL should reuse the same cached response for another user.
 		wp_set_current_user( self::$administrator );
 		$request = new WP_REST_Request( 'GET', '/oembed/1.0/proxy' );
 		$request->set_param( 'url', 'https://www.youtube.com/watch?v=' . self::YOUTUBE_VIDEO_ID );

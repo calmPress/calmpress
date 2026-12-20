@@ -143,15 +143,14 @@ class Tests_Widgets_wpWidgetMediaAudio extends WP_UnitTestCase {
 		$result   = $widget->update( $expected, $instance );
 		$this->assertSame( $expected, $result );
 
-		// Should filter invalid attachment url.
+		// Default to HTTPS when the URL has no scheme.
 		$result = $widget->update(
 			array(
-				'url' => 'not_a_url',
+				'url' => 'example.org/media.mp3',
 			),
 			$instance
 		);
-		$this->assertNotSame( $result, $instance );
-		$this->assertStringStartsWith( 'http://', $result['url'] );
+		$this->assertSame( 'https://example.org/media.mp3', $result['url'] );
 
 		// Should return loop setting.
 		$expected = array(

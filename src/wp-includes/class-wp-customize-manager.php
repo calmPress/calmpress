@@ -5898,13 +5898,15 @@ class WP_Customize_Manager {
 	 * Ensures that the provided URL is supported.
 	 *
 	 * @since 4.7.0
+	 * @since calmPress 1.0.0 Validates the sanitized video URL.
 	 *
 	 * @param WP_Error $validity
 	 * @param mixed    $value
 	 * @return mixed
 	 */
 	public function _validate_external_header_video( $validity, $value ) {
-		$video = sanitize_url( $value );
+		$video = $this->_sanitize_external_header_video( $value );
+
 		if ( $video ) {
 			if ( ! preg_match( '#^https?://(?:www\.)?(?:youtube\.com/watch|youtu\.be/)#', $video ) ) {
 				$validity->add( 'invalid_url', __( 'Please enter a valid YouTube URL.' ) );
@@ -5917,12 +5919,19 @@ class WP_Customize_Manager {
 	 * Callback for sanitizing the external_header_video value.
 	 *
 	 * @since 4.7.1
+	 * @since calmPress 1.0.0 Defaults video URLs to HTTPS.
 	 *
 	 * @param string $value URL.
 	 * @return string Sanitized URL.
 	 */
 	public function _sanitize_external_header_video( $value ) {
-		return sanitize_url( trim( $value ) );
+		$value = trim( $value, " \t\n\r\0\x0B\f" );
+
+		if ( '' !== $value && ! preg_match( '/^[a-z][a-z0-9+.-]*:/i', $value ) ) {
+			$value = 'https://' . ltrim( $value, '/' );
+		}
+
+		return sanitize_url( $value );
 	}
 
 	/**

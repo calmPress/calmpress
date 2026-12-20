@@ -262,14 +262,11 @@ class Tests_Widgets_wpWidgetMedia extends WP_UnitTestCase {
 		$result   = $widget->update( $expected, $instance );
 		$this->assertSame( $expected, $result );
 
-		// Should filter invalid attachment url.
-		$result = $widget->update(
-			array(
-				'url' => 'not_a_url',
-			),
-			$instance
-		);
-		$this->assertNotSame( $result, $instance );
+		// Preserve explicitly supplied protocols.
+		foreach ( [ 'http://example.org/image.jpg', 'ftp://example.org/audio.mp3' ] as $url ) {
+			$result = $widget->update( [ 'url' => $url ], $instance );
+			$this->assertSame( $url, $result['url'] );
+		}
 
 		// Should return valid attachment title.
 		$expected = array(

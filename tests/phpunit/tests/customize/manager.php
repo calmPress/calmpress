@@ -3639,6 +3639,26 @@ class Tests_WP_Customize_Manager extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests that YouTube URLs default to HTTPS and retain an explicit scheme.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_sanitize_external_header_video_default_scheme() {
+		$this->manager->register_controls();
+		$setting = $this->manager->get_setting( 'external_header_video' );
+
+		foreach ( [ 'www.youtube.com/watch?v=72xdCU__XCk', 'youtu.be/72xdCU__XCk' ] as $url ) {
+			$this->assertTrue( $setting->validate( $url ) );
+			$this->assertSame( 'https://' . $url, $setting->sanitize( $url ) );
+			$this->assertSame( 'https://' . $url, $setting->sanitize( '//' . $url ) );
+			$this->assertSame( 'http://' . $url, $setting->sanitize( 'http://' . $url ) );
+		}
+
+		$this->assertSame( '', $setting->sanitize( '' ) );
+		$this->assertWPError( $setting->validate( 'example.org/video' ) );
+	}
+
+	/**
 	 * Verify sanitization of external header video URL will trim the whitespaces in the beginning and end of the URL.
 	 *
 	 * @ticket 39125
