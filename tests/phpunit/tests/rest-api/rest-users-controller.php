@@ -1563,7 +1563,7 @@ class WP_Test_REST_Users_Controller extends WP_Test_REST_Controller_Testcase {
 				$this->assertSame( 'Sorry, that username already exists!', $error['message'] );
 			} else {
 				$expected = '<strong>Error:</strong> This email address is already registered. ' .
-							'<a href="http://rest.wordpress.org/wp-login.php">Log in</a> with ' .
+							'<a href="https://rest.wordpress.org/wp-login.php">Log in</a> with ' .
 							'this address or choose another one.';
 				$this->assertSame( $expected, $error['message'] );
 			}

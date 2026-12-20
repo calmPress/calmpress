@@ -1034,8 +1034,8 @@ HTML
 					wp_enqueue_script( 'theme-functions', 'https://example.com/theme-functions.js', array( 'jquery' ), null, array( 'strategy' => 'defer' ) );
 				},
 				'expected_markup' => <<<HTML
-<script type='text/javascript' src='http://$wp_tests_domain/wp-includes/js/jquery/jquery.min.js' defer='defer' data-wp-strategy='defer'></script>
-<script type='text/javascript' src='http://$wp_tests_domain/wp-includes/js/jquery/jquery-migrate.min.js' defer='defer' data-wp-strategy='defer'></script>
+<script type='text/javascript' src='https://$wp_tests_domain/wp-includes/js/jquery/jquery.min.js' defer='defer' data-wp-strategy='defer'></script>
+<script type='text/javascript' src='https://$wp_tests_domain/wp-includes/js/jquery/jquery-migrate.min.js' defer='defer' data-wp-strategy='defer'></script>
 <script type='text/javascript' src='https://example.com/theme-functions.js' defer='defer' data-wp-strategy='defer'></script>
 HTML
 				,

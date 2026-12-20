@@ -193,7 +193,6 @@ add_filter( 'the_content', 'wptexturize' );
 add_filter( 'the_content', 'wpautop' );
 add_filter( 'the_content', 'shortcode_unautop' );
 add_filter( 'the_content', 'prepend_attachment' );
-add_filter( 'the_content', 'wp_replace_insecure_home_url' );
 add_filter( 'the_content', 'do_shortcode', 11 ); // AFTER wpautop().
 add_filter( 'the_content', 'wp_filter_content_tags', 12 ); // Runs after do_shortcode().
 
@@ -201,7 +200,6 @@ add_filter( 'the_excerpt', 'wptexturize' );
 add_filter( 'the_excerpt', 'convert_chars' );
 add_filter( 'the_excerpt', 'wpautop' );
 add_filter( 'the_excerpt', 'shortcode_unautop' );
-add_filter( 'the_excerpt', 'wp_replace_insecure_home_url' );
 add_filter( 'the_excerpt', 'wp_filter_content_tags', 12 );
 add_filter( 'get_the_excerpt', 'wp_trim_excerpt', 10, 2 );
 
@@ -249,11 +247,8 @@ add_filter( 'wp_sprintf', 'wp_sprintf_l', 10, 2 );
 add_filter( 'widget_text_content', 'wptexturize' );
 add_filter( 'widget_text_content', 'wpautop' );
 add_filter( 'widget_text_content', 'shortcode_unautop' );
-add_filter( 'widget_text_content', 'wp_replace_insecure_home_url' );
 add_filter( 'widget_text_content', 'do_shortcode', 11 ); // Runs after wpautop(); note that $post global will be null when shortcodes run.
 add_filter( 'widget_text_content', 'wp_filter_content_tags', 12 ); // Runs after do_shortcode().
-
-add_filter( 'wp_get_custom_css', 'wp_replace_insecure_home_url' );
 
 // RSS filters.
 add_filter( 'the_title_rss', 'strip_tags' );
@@ -423,9 +418,6 @@ add_action( 'rss2_head', 'rss2_site_icon' );
 if ( ! defined( 'DOING_CRON' ) ) {
 	add_action( 'init', 'wp_cron' );
 }
-
-// HTTPS migration.
-add_action( 'update_option_home', 'wp_update_https_migration_required', 10, 2 );
 
 // 2 Actions 2 Furious.
 add_action( 'do_feed_rss2', 'do_feed_rss2', 10, 1 );

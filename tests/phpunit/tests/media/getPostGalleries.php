@@ -58,7 +58,7 @@ class Tests_Media_GetPostGalleries extends WP_UnitTestCase {
 			)
 		);
 
-		$image_url = 'http://' . WP_TESTS_DOMAIN . '/wp-content/uploads/test.jpg';
+		$image_url = 'https://' . WP_TESTS_DOMAIN . '/wp-content/uploads/test.jpg';
 
 		$content = str_replace(
 			array( 'IMAGE_ID', 'IMAGE_URL' ),
@@ -192,7 +192,7 @@ class Tests_Media_GetPostGalleries extends WP_UnitTestCase {
 			)
 		);
 
-		$expected  = 'src="http://' . WP_TESTS_DOMAIN . '/wp-content/uploads/test.jpg"';
+		$expected  = 'src="https://' . WP_TESTS_DOMAIN . '/wp-content/uploads/test.jpg"';
 		$galleries = get_post_galleries( $post_id_two );
 
 		// The method can return an empty array.
@@ -245,7 +245,7 @@ class Tests_Media_GetPostGalleries extends WP_UnitTestCase {
 			)
 		);
 		$expected_srcs = array(
-			'http://' . WP_TESTS_DOMAIN . '/wp-content/uploads/test.jpg',
+			'https://' . WP_TESTS_DOMAIN . '/wp-content/uploads/test.jpg',
 		);
 
 		// Set the global $post context to the other post.
@@ -304,7 +304,7 @@ class Tests_Media_GetPostGalleries extends WP_UnitTestCase {
 			)
 		);
 		$expected_srcs = array(
-			'http://' . WP_TESTS_DOMAIN . '/wp-content/uploads/test.jpg',
+			'https://' . WP_TESTS_DOMAIN . '/wp-content/uploads/test.jpg',
 		);
 
 		$galleries = get_post_galleries( $post_id_two, false );
@@ -381,7 +381,7 @@ class Tests_Media_GetPostGalleries extends WP_UnitTestCase {
 			$metadata      = array_merge( array( 'file' => "image$i.jpg" ), self::IMG_META );
 			wp_update_attachment_metadata( $attachment_id, $metadata );
 			$ids[]      = $attachment_id;
-			$url        = 'http://' . WP_TESTS_DOMAIN . '/wp-content/uploads/' . "image$i.jpg";
+			$url        = 'https://' . WP_TESTS_DOMAIN . '/wp-content/uploads/' . "image$i.jpg";
 			$ids_srcs[] = $url;
 			$imgs[]     = '<figure><img src="' . $url . '" data-id="' . $i . '" /></figure>';
 
@@ -436,7 +436,7 @@ BLOB;
 			$metadata      = array_merge( array( 'file' => "image$i.jpg" ), self::IMG_META );
 			wp_update_attachment_metadata( $attachment_id, $metadata );
 			$ids[]      = $attachment_id;
-			$url        = 'http://' . WP_TESTS_DOMAIN . '/wp-content/uploads/' . "image$i.jpg";
+			$url        = 'https://' . WP_TESTS_DOMAIN . '/wp-content/uploads/' . "image$i.jpg";
 			$ids_srcs[] = $url;
 			$imgs[]     = '<figure><img src="' . $url . '" data-id="' . $i . '" /></figure>';
 

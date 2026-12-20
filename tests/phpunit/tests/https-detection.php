@@ -18,17 +18,6 @@ class Tests_HTTPS_Detection extends WP_UnitTestCase {
 	/**
 	 * @ticket 47577
 	 */
-	public function test_wp_is_using_https() {
-		update_option( 'home', 'http://example.com/' );
-		$this->assertFalse( wp_is_using_https() );
-
-		update_option( 'home', 'https://example.com/' );
-		$this->assertTrue( wp_is_using_https() );
-	}
-
-	/**
-	 * @ticket 47577
-	 */
 	public function test_wp_is_https_supported() {
 		// Simulate that HTTPS is supported by returning an empty error array.
 		add_filter(

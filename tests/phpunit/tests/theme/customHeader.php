@@ -68,7 +68,7 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 	}
 
 	public function test_get_header_image_with_registered_default() {
-		$default = 'http://localhost/default-header.jpg';
+		$default = 'https://localhost/default-header.jpg';
 		$this->add_theme_support( array( 'default-image' => $default ) );
 
 		$image = get_header_image();
@@ -77,8 +77,8 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 	}
 
 	public function test_get_header_image_from_theme_mod() {
-		$default = 'http://localhost/default-header.jpg';
-		$custom  = 'http://localhost/custom-header.jpg';
+		$default = 'https://localhost/default-header.jpg';
+		$custom  = 'https://localhost/custom-header.jpg';
 		$this->add_theme_support( array( 'default-image' => $default ) );
 
 		set_theme_mod( 'header_image', $custom );
@@ -123,8 +123,8 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 	public function data_filter_header_image() {
 		return array(
 			'an image url'         => array(
-				'header_image' => 'http://example.org/image.png',
-				'expected'     => 'http://example.org/image.png',
+				'header_image' => 'https://example.org/image.png',
+				'expected'     => 'https://example.org/image.png',
 			),
 			'an empty string'      => array(
 				'header_image' => '',
@@ -152,7 +152,7 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 	}
 
 	public function test_get_header_image_tag_with_registered_default_image() {
-		$default = 'http://localhost/default-header.jpg';
+		$default = 'https://localhost/default-header.jpg';
 		$this->add_theme_support( array( 'default-image' => $default ) );
 
 		$html = get_header_image_tag();
@@ -164,7 +164,7 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 	 * @ticket 38633
 	 */
 	public function test_get_header_image_tag_with_registered_default_image_and_remove_header_theme_mod() {
-		$default = 'http://localhost/default-header.jpg';
+		$default = 'https://localhost/default-header.jpg';
 		$this->add_theme_support( array( 'default-image' => $default ) );
 
 		set_theme_mod( 'header_image', 'remove-header' );
@@ -173,8 +173,8 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 	}
 
 	public function test_get_header_image_tag_with_registered_default_image_and_custom_theme_mod() {
-		$default = 'http://localhost/default-header.jpg';
-		$custom  = 'http://localhost/custom-header.jpg';
+		$default = 'https://localhost/default-header.jpg';
+		$custom  = 'https://localhost/custom-header.jpg';
 		$this->add_theme_support( array( 'default-image' => $default ) );
 
 		set_theme_mod( 'header_image', $custom );
@@ -191,7 +191,7 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 	public function test_get_header_image_tag_with_default_performance_attributes() {
 		$this->add_theme_support(
 			array(
-				'default-image' => 'http://localhost/default-header.jpg',
+				'default-image' => 'https://localhost/default-header.jpg',
 				'width'         => 60,
 				'height'        => 60,
 			)
@@ -220,7 +220,7 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 	public function test_get_header_image_tag_with_custom_performance_attributes() {
 		$this->add_theme_support(
 			array(
-				'default-image' => 'http://localhost/default-header.jpg',
+				'default-image' => 'https://localhost/default-header.jpg',
 				'width'         => 500,
 				'height'        => 500,
 			)
@@ -244,7 +244,7 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 	public function test_get_header_image_tag_with_custom_lazy_loading() {
 		$this->add_theme_support(
 			array(
-				'default-image' => 'http://localhost/default-header.jpg',
+				'default-image' => 'https://localhost/default-header.jpg',
 				'width'         => 500,
 				'height'        => 500,
 			)
@@ -273,7 +273,7 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 	}
 
 	public function test_get_custom_header_markup_with_registered_default_image() {
-		$default = 'http://localhost/default-header.jpg';
+		$default = 'https://localhost/default-header.jpg';
 		$this->add_theme_support( array( 'default-image' => $default ) );
 		$html = get_custom_header_markup();
 		$this->assertTrue( has_custom_header() );
@@ -308,7 +308,7 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 	}
 
 	public function test_get_external_header_video_url() {
-		$external = 'http://example.com/custom-video.mp4';
+		$external = 'https://example.com/custom-video.mp4';
 		$this->add_theme_support( array( 'video' => true ) );
 
 		$this->assertFalse( has_header_video() );
@@ -327,7 +327,7 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 	}
 
 	public function test_get_custom_header_markup_with_video_and_without_an_image() {
-		$custom = 'http://localhost/custom-video.mp4';
+		$custom = 'https://localhost/custom-video.mp4';
 		$this->add_theme_support(
 			array(
 				'video'                 => true,
@@ -355,7 +355,7 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 		ob_end_clean();
 		$this->assertFalse( wp_script_is( 'wp-custom-header', 'enqueued' ) );
 
-		set_theme_mod( 'header_image', 'http://localhost/custom-header.jpg' );
+		set_theme_mod( 'header_image', 'https://localhost/custom-header.jpg' );
 
 		ob_start();
 		the_custom_header_markup();
@@ -370,7 +370,7 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 				'video-active-callback' => '__return_false',
 			)
 		);
-		set_theme_mod( 'external_header_video', 'http://localhost/custom-video.mp4' );
+		set_theme_mod( 'external_header_video', 'https://localhost/custom-video.mp4' );
 
 		ob_start();
 		the_custom_header_markup();
@@ -400,7 +400,7 @@ class Tests_Theme_CustomHeader extends WP_UnitTestCase {
 				'video-active-callback' => '__return_true',
 			)
 		);
-		set_theme_mod( 'external_header_video', 'http://localhost/custom-video.mp4' );
+		set_theme_mod( 'external_header_video', 'https://localhost/custom-video.mp4' );
 
 		ob_start();
 		the_custom_header_markup();

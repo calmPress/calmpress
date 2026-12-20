@@ -7,52 +7,39 @@
  */
 
 /**
- * Checks whether the website is using HTTPS.
- *
- * This is based on whether home url using HTTPS.
+ * Reports that the website uses HTTPS.
  *
  * @since 5.7.0
- * @see wp_is_home_url_using_https()
+ * @since calmPress 1.0.0 Always returns true because calmPress requires HTTPS.
  *
- * @return bool True if using HTTPS, false otherwise.
+ * @return bool Always true.
  */
 function wp_is_using_https() {
-	return wp_is_home_url_using_https();
+	return true;
 }
 
 /**
- * Checks whether the current site URL is using HTTPS.
+ * Reports that the home URL uses HTTPS.
  *
  * @since 5.7.0
- * @see home_url()
+ * @since calmPress 1.0.0 Always returns true because calmPress requires HTTPS.
  *
- * @return bool True if using HTTPS, false otherwise.
+ * @return bool Always true.
  */
 function wp_is_home_url_using_https() {
-	return 'https' === wp_parse_url( home_url(), PHP_URL_SCHEME );
+	return true;
 }
 
 /**
- * Checks whether the current site's URL where WordPress is stored is using HTTPS.
- *
- * This checks the URL where WordPress application files (e.g. wp-blog-header.php or the wp-admin/ folder)
- * are accessible.
+ * Reports that the site URL uses HTTPS.
  *
  * @since 5.7.0
- * @see site_url()
+ * @since calmPress 1.0.0 Always returns true because calmPress requires HTTPS.
  *
- * @return bool True if using HTTPS, false otherwise.
+ * @return bool Always true.
  */
 function wp_is_site_url_using_https() {
-	/*
-	 * Use direct option access for 'home' and manually run the 'site_url'
-	 * filter because `site_url()` will adjust the scheme based on what the
-	 * current request is using.
-	 */
-	/** This filter is documented in wp-includes/link-template.php */
-	$site_url = apply_filters( 'site_url', get_option( 'home' ), '', null, null );
-
-	return 'https' === wp_parse_url( $site_url, PHP_URL_SCHEME );
+	return true;
 }
 
 /**

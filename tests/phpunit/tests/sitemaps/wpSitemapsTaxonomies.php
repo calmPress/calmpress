@@ -202,9 +202,9 @@ class Tests_Sitemaps_wpSitemapsTaxonomies extends WP_UnitTestCase {
 		unregister_taxonomy_for_object_type( 'non_queryable_taxonomy', 'post' );
 		unregister_taxonomy_for_object_type( 'private_taxonomy', 'post' );
 
-		$this->assertContains( 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-public_taxonomy-1.xml', $entries, 'Public Taxonomies are not in the index.' );
-		$this->assertNotContains( 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-non_queryable_taxonomy-1.xml', $entries, 'Private Taxonomies are visible in the index.' );
-		$this->assertNotContains( 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-private_taxonomy-1.xml', $entries, 'Private Taxonomies are visible in the index.' );
+		$this->assertContains( 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-public_taxonomy-1.xml', $entries, 'Public Taxonomies are not in the index.' );
+		$this->assertNotContains( 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-non_queryable_taxonomy-1.xml', $entries, 'Private Taxonomies are visible in the index.' );
+		$this->assertNotContains( 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-private_taxonomy-1.xml', $entries, 'Private Taxonomies are visible in the index.' );
 	}
 
 	/**

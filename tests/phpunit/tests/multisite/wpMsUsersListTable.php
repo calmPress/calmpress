@@ -103,9 +103,9 @@ class Tests_Multisite_wpMsUsersListTable extends WP_UnitTestCase {
 		$pending = count( $network->users_pending_activation() );
 
 		$expected = array(
-			'all'                => '<a href="http://' . WP_TESTS_DOMAIN . '/wp-admin/network/users.php" class="current" aria-current="page">All <span class="count">(' . $all . ')</span></a>',
-			'super'              => '<a href="http://' . WP_TESTS_DOMAIN . '/wp-admin/network/users.php?role=super">Super Admin <span class="count">(' . $super . ')</span></a>',
-			'pending_activation' => '<a href="http://' . WP_TESTS_DOMAIN . '/wp-admin/network/users.php?role=pending_activation">Pending Activation <span class="count">(' . $pending . ')</span></a>',
+			'all'                => '<a href="https://' . WP_TESTS_DOMAIN . '/wp-admin/network/users.php" class="current" aria-current="page">All <span class="count">(' . $all . ')</span></a>',
+			'super'              => '<a href="https://' . WP_TESTS_DOMAIN . '/wp-admin/network/users.php?role=super">Super Admin <span class="count">(' . $super . ')</span></a>',
+			'pending_activation' => '<a href="https://' . WP_TESTS_DOMAIN . '/wp-admin/network/users.php?role=pending_activation">Pending Activation <span class="count">(' . $pending . ')</span></a>',
 		);
 
 		$this->assertSame( $expected, $this->table->get_views() );

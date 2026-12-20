@@ -813,7 +813,7 @@ class Tests_REST_Request extends WP_UnitTestCase {
 		return array(
 			array(
 				'permalink_structure' => '/%post_name%/',
-				'original_url'        => 'http://' . WP_TESTS_DOMAIN . '/wp-json/wp/v2/posts/1?foo=bar',
+				'original_url'        => 'https://' . WP_TESTS_DOMAIN . '/wp-json/wp/v2/posts/1?foo=bar',
 			),
 		);
 	}

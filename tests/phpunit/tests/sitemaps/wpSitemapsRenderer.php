@@ -37,19 +37,19 @@ class Tests_Sitemaps_wpSitemapsRenderer extends WP_Test_XML_TestCase {
 	public function test_get_sitemap_index_xml() {
 		$entries = array(
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-post-1.xml',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-post-1.xml',
 			),
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-page-1.xml',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-page-1.xml',
 			),
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-category-1.xml',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-category-1.xml',
 			),
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-post_tag-1.xml',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-post_tag-1.xml',
 			),
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-users-1.xml',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-users-1.xml',
 			),
 		);
 
@@ -57,13 +57,13 @@ class Tests_Sitemaps_wpSitemapsRenderer extends WP_Test_XML_TestCase {
 
 		$actual   = $renderer->get_sitemap_index_xml( $entries );
 		$expected = '<?xml version="1.0" encoding="UTF-8"?>' .
-					'<?xml-stylesheet type="text/xsl" href="http://' . WP_TESTS_DOMAIN . '/wp-sitemap-index.xsl" ?>' .
+					'<?xml-stylesheet type="text/xsl" href="https://' . WP_TESTS_DOMAIN . '/wp-sitemap-index.xsl" ?>' .
 					'<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' .
-					'<sitemap><loc>http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-post-1.xml</loc></sitemap>' .
-					'<sitemap><loc>http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-page-1.xml</loc></sitemap>' .
-					'<sitemap><loc>http://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-category-1.xml</loc></sitemap>' .
-					'<sitemap><loc>http://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-post_tag-1.xml</loc></sitemap>' .
-					'<sitemap><loc>http://' . WP_TESTS_DOMAIN . '/wp-sitemap-users-1.xml</loc></sitemap>' .
+					'<sitemap><loc>https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-post-1.xml</loc></sitemap>' .
+					'<sitemap><loc>https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-page-1.xml</loc></sitemap>' .
+					'<sitemap><loc>https://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-category-1.xml</loc></sitemap>' .
+					'<sitemap><loc>https://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-post_tag-1.xml</loc></sitemap>' .
+					'<sitemap><loc>https://' . WP_TESTS_DOMAIN . '/wp-sitemap-users-1.xml</loc></sitemap>' .
 					'</sitemapindex>';
 
 		$this->assertXMLEquals( $expected, $actual, 'Sitemap index markup incorrect.' );
@@ -75,23 +75,23 @@ class Tests_Sitemaps_wpSitemapsRenderer extends WP_Test_XML_TestCase {
 	public function test_get_sitemap_index_xml_with_lastmod() {
 		$entries = array(
 			array(
-				'loc'     => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-post-1.xml',
+				'loc'     => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-post-1.xml',
 				'lastmod' => '2005-01-01',
 			),
 			array(
-				'loc'     => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-page-1.xml',
+				'loc'     => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-page-1.xml',
 				'lastmod' => '2005-01-01',
 			),
 			array(
-				'loc'     => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-category-1.xml',
+				'loc'     => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-category-1.xml',
 				'lastmod' => '2005-01-01',
 			),
 			array(
-				'loc'     => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-post_tag-1.xml',
+				'loc'     => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-post_tag-1.xml',
 				'lastmod' => '2005-01-01',
 			),
 			array(
-				'loc'     => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-users-1.xml',
+				'loc'     => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-users-1.xml',
 				'lastmod' => '2005-01-01',
 			),
 		);
@@ -100,13 +100,13 @@ class Tests_Sitemaps_wpSitemapsRenderer extends WP_Test_XML_TestCase {
 
 		$actual   = $renderer->get_sitemap_index_xml( $entries );
 		$expected = '<?xml version="1.0" encoding="UTF-8"?>' .
-			'<?xml-stylesheet type="text/xsl" href="http://' . WP_TESTS_DOMAIN . '/wp-sitemap-index.xsl" ?>' .
+			'<?xml-stylesheet type="text/xsl" href="https://' . WP_TESTS_DOMAIN . '/wp-sitemap-index.xsl" ?>' .
 			'<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' .
-			'<sitemap><loc>http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-post-1.xml</loc><lastmod>2005-01-01</lastmod></sitemap>' .
-			'<sitemap><loc>http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-page-1.xml</loc><lastmod>2005-01-01</lastmod></sitemap>' .
-			'<sitemap><loc>http://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-category-1.xml</loc><lastmod>2005-01-01</lastmod></sitemap>' .
-			'<sitemap><loc>http://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-post_tag-1.xml</loc><lastmod>2005-01-01</lastmod></sitemap>' .
-			'<sitemap><loc>http://' . WP_TESTS_DOMAIN . '/wp-sitemap-users-1.xml</loc><lastmod>2005-01-01</lastmod></sitemap>' .
+			'<sitemap><loc>https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-post-1.xml</loc><lastmod>2005-01-01</lastmod></sitemap>' .
+			'<sitemap><loc>https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-page-1.xml</loc><lastmod>2005-01-01</lastmod></sitemap>' .
+			'<sitemap><loc>https://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-category-1.xml</loc><lastmod>2005-01-01</lastmod></sitemap>' .
+			'<sitemap><loc>https://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-post_tag-1.xml</loc><lastmod>2005-01-01</lastmod></sitemap>' .
+			'<sitemap><loc>https://' . WP_TESTS_DOMAIN . '/wp-sitemap-users-1.xml</loc><lastmod>2005-01-01</lastmod></sitemap>' .
 			'</sitemapindex>';
 
 		$this->assertXMLEquals( $expected, $actual, 'Sitemap index markup incorrect.' );
@@ -124,11 +124,11 @@ class Tests_Sitemaps_wpSitemapsRenderer extends WP_Test_XML_TestCase {
 	public function test_get_sitemap_index_xml_extra_elements() {
 		$url_list = array(
 			array(
-				'loc'     => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-post-1.xml',
+				'loc'     => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-post-1.xml',
 				'unknown' => 'this is a test',
 			),
 			array(
-				'loc'     => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-page-1.xml',
+				'loc'     => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-page-1.xml',
 				'unknown' => 'that was a test',
 			),
 		);
@@ -152,7 +152,7 @@ class Tests_Sitemaps_wpSitemapsRenderer extends WP_Test_XML_TestCase {
 	public function test_get_sitemap_index_xml_without_stylesheet() {
 		$entries = array(
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-post-1.xml',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-post-1.xml',
 			),
 		);
 
@@ -176,19 +176,19 @@ class Tests_Sitemaps_wpSitemapsRenderer extends WP_Test_XML_TestCase {
 	public function test_get_sitemap_xml() {
 		$url_list = array(
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/2019/10/post-1',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/2019/10/post-1',
 			),
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/2019/10/post-2',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/2019/10/post-2',
 			),
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/2019/10/post-3',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/2019/10/post-3',
 			),
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/2019/10/post-4',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/2019/10/post-4',
 			),
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/2019/10/post-5',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/2019/10/post-5',
 			),
 		);
 
@@ -196,13 +196,13 @@ class Tests_Sitemaps_wpSitemapsRenderer extends WP_Test_XML_TestCase {
 
 		$actual   = $renderer->get_sitemap_xml( $url_list );
 		$expected = '<?xml version="1.0" encoding="UTF-8"?>' .
-					'<?xml-stylesheet type="text/xsl" href="http://' . WP_TESTS_DOMAIN . '/wp-sitemap.xsl" ?>' .
+					'<?xml-stylesheet type="text/xsl" href="https://' . WP_TESTS_DOMAIN . '/wp-sitemap.xsl" ?>' .
 					'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' .
-					'<url><loc>http://' . WP_TESTS_DOMAIN . '/2019/10/post-1</loc></url>' .
-					'<url><loc>http://' . WP_TESTS_DOMAIN . '/2019/10/post-2</loc></url>' .
-					'<url><loc>http://' . WP_TESTS_DOMAIN . '/2019/10/post-3</loc></url>' .
-					'<url><loc>http://' . WP_TESTS_DOMAIN . '/2019/10/post-4</loc></url>' .
-					'<url><loc>http://' . WP_TESTS_DOMAIN . '/2019/10/post-5</loc></url>' .
+					'<url><loc>https://' . WP_TESTS_DOMAIN . '/2019/10/post-1</loc></url>' .
+					'<url><loc>https://' . WP_TESTS_DOMAIN . '/2019/10/post-2</loc></url>' .
+					'<url><loc>https://' . WP_TESTS_DOMAIN . '/2019/10/post-3</loc></url>' .
+					'<url><loc>https://' . WP_TESTS_DOMAIN . '/2019/10/post-4</loc></url>' .
+					'<url><loc>https://' . WP_TESTS_DOMAIN . '/2019/10/post-5</loc></url>' .
 					'</urlset>';
 
 		$this->assertXMLEquals( $expected, $actual, 'Sitemap page markup incorrect.' );
@@ -214,7 +214,7 @@ class Tests_Sitemaps_wpSitemapsRenderer extends WP_Test_XML_TestCase {
 	public function test_get_sitemap_xml_without_stylesheet() {
 		$url_list = array(
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/2019/10/post-1',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/2019/10/post-1',
 			),
 		);
 
@@ -244,12 +244,12 @@ class Tests_Sitemaps_wpSitemapsRenderer extends WP_Test_XML_TestCase {
 	public function test_get_sitemap_xml_extra_elements() {
 		$url_list = array(
 			array(
-				'loc'    => 'http://' . WP_TESTS_DOMAIN . '/2019/10/post-1',
+				'loc'    => 'https://' . WP_TESTS_DOMAIN . '/2019/10/post-1',
 				'string' => 'value',
 				'number' => 200,
 			),
 			array(
-				'loc'    => 'http://' . WP_TESTS_DOMAIN . '/2019/10/post-2',
+				'loc'    => 'https://' . WP_TESTS_DOMAIN . '/2019/10/post-2',
 				'string' => 'another value',
 				'number' => 300,
 			),

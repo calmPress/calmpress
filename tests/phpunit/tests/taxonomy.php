@@ -81,7 +81,7 @@ class Tests_Taxonomy extends WP_UnitTestCase {
 
 		$taxes = get_the_taxonomies( $post_id, array( 'term_template' => '<span class="foo"><a href="%1$s">%2$s</a></span>' ) );
 		$link  = get_category_link( $id );
-		$this->assertSame( 'Categories: <span class="foo"><a href="http://example.org/category/uncategorized/">Uncategorized</a></span>.', $taxes['category'] );
+		$this->assertSame( 'Categories: <span class="foo"><a href="https://example.org/category/uncategorized/">Uncategorized</a></span>.', $taxes['category'] );
 	}
 
 	public function test_the_taxonomies() {

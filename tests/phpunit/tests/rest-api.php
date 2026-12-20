@@ -754,42 +754,18 @@ class Tests_REST_API extends WP_UnitTestCase {
 	public function test_rest_url_generation() {
 		// In pretty permalinks case, we expect a path of wp-json/ with no query.
 		$this->set_permalink_structure( '/%year%/%monthnum%/%day%/%postname%/' );
-		$this->assertSame( 'http://' . WP_TESTS_DOMAIN . '/wp-json/', get_rest_url() );
+		$this->assertSame( 'https://' . WP_TESTS_DOMAIN . '/wp-json/', get_rest_url() );
 	}
 
 	/**
 	 * @ticket 34299
 	 */
 	public function test_rest_url_scheme() {
-		$_SERVER['SERVER_NAME'] = parse_url( home_url(), PHP_URL_HOST );
-		$_siteurl               = get_option( 'home' );
-
 		set_current_screen( 'edit.php' );
-		$this->assertTrue( is_admin() );
-
-		// Test an HTTP URL.
 		unset( $_SERVER['HTTPS'] );
-		$url = get_rest_url();
-		$this->assertSame( 'http', parse_url( $url, PHP_URL_SCHEME ) );
 
-		// Test an HTTPS URL.
-		$_SERVER['HTTPS'] = 'on';
-		$url              = get_rest_url();
-		$this->assertSame( 'https', parse_url( $url, PHP_URL_SCHEME ) );
-
-		// Test an HTTP URL.
-		unset( $_SERVER['HTTPS'] );
-		$url = get_rest_url();
-		$this->assertSame( 'http', parse_url( $url, PHP_URL_SCHEME ) );
-
-		// Test an HTTPS URL.
-		$_SERVER['HTTPS'] = 'on';
-		$url              = get_rest_url();
-		$this->assertSame( 'https', parse_url( $url, PHP_URL_SCHEME ) );
-
-		// Reset.
-		update_option( 'home', $_siteurl );
-
+		$this->assertSame( 'https', parse_url( get_rest_url(), PHP_URL_SCHEME ) );
+		$this->assertSame( 'http', parse_url( get_rest_url( null, '/', 'http' ), PHP_URL_SCHEME ) );
 	}
 
 	/**

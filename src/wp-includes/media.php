@@ -5460,12 +5460,12 @@ function attachment_url_to_postid( $url ) {
 	$dir  = wp_get_upload_dir();
 	$path = $url;
 
-	$site_url   = parse_url( $dir['url'] );
-	$image_path = parse_url( $path );
+	// Plugins can override the uploads base URL independently of the current upload directory URL.
+	$base_scheme  = parse_url( $dir['baseurl'], PHP_URL_SCHEME );
+	$image_scheme = parse_url( $path, PHP_URL_SCHEME );
 
-	// Force the protocols to match if needed.
-	if ( isset( $image_path['scheme'] ) && ( $image_path['scheme'] !== $site_url['scheme'] ) ) {
-		$path = str_replace( $image_path['scheme'], $site_url['scheme'], $path );
+	if ( $base_scheme && $image_scheme && $base_scheme !== $image_scheme ) {
+		$path = $base_scheme . substr( $path, strlen( $image_scheme ) );
 	}
 
 	if ( str_starts_with( $path, $dir['baseurl'] . '/' ) ) {

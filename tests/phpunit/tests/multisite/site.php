@@ -220,7 +220,7 @@ class Tests_Multisite_Site extends WP_UnitTestCase {
 		$this->assertEquals( $details, wp_cache_get( $blog_id . 'short', 'blog-details' ) );
 
 		// get_blogaddress_by_name().
-		$this->assertSame( 'http://' . $details->domain . $details->path, get_blogaddress_by_name( trim( $details->path, '/' ) ) );
+		$this->assertSame( 'https://' . $details->domain . $details->path, get_blogaddress_by_name( trim( $details->path, '/' ) ) );
 
 		// These are empty until get_blog_details() is called with $get_all = true.
 		$this->assertFalse( wp_cache_get( $blog_id, 'blog-details' ) );
@@ -561,7 +561,7 @@ class Tests_Multisite_Site extends WP_UnitTestCase {
 		$date = date_format( date_create( 'now' ), 'Y/m' );
 
 		$info = wp_upload_dir();
-		$this->assertSame( 'http://' . $site->domain . '/wp-content/uploads/' . $date, $info['url'] );
+		$this->assertSame( 'https://' . $site->domain . '/wp-content/uploads/' . $date, $info['url'] );
 		$this->assertSame( ABSPATH . 'wp-content/uploads/' . $date, $info['path'] );
 		$this->assertSame( '/' . $date, $info['subdir'] );
 		$this->assertFalse( $info['error'] );
@@ -570,14 +570,14 @@ class Tests_Multisite_Site extends WP_UnitTestCase {
 
 		switch_to_blog( $blog_id );
 		$info = wp_upload_dir();
-		$this->assertSame( 'http://' . $site->domain . '/wp-content/uploads/sites/' . get_current_blog_id() . '/' . $date, $info['url'] );
+		$this->assertSame( 'https://' . $site->domain . '/wp-content/uploads/sites/' . get_current_blog_id() . '/' . $date, $info['url'] );
 		$this->assertSame( ABSPATH . 'wp-content/uploads/sites/' . get_current_blog_id() . '/' . $date, $info['path'] );
 		$this->assertSame( '/' . $date, $info['subdir'] );
 		$this->assertFalse( $info['error'] );
 		restore_current_blog();
 
 		$info = wp_upload_dir();
-		$this->assertSame( 'http://' . $site->domain . '/wp-content/uploads/' . $date, $info['url'] );
+		$this->assertSame( 'https://' . $site->domain . '/wp-content/uploads/' . $date, $info['url'] );
 		$this->assertSame( ABSPATH . 'wp-content/uploads/' . $date, $info['path'] );
 		$this->assertSame( '/' . $date, $info['subdir'] );
 		$this->assertFalse( $info['error'] );
@@ -1657,8 +1657,8 @@ class Tests_Multisite_Site extends WP_UnitTestCase {
 			array(
 				array(),
 				array(
-					'home'        => 'http://uninitialized.org',
-					'siteurl'     => 'http://uninitialized.org',
+					'home'        => 'https://uninitialized.org',
+					'siteurl'     => 'https://uninitialized.org',
 					'blog_public' => '1',
 				),
 				array(),
@@ -1907,8 +1907,8 @@ class Tests_Multisite_Site extends WP_UnitTestCase {
 		 * Should not hit blog_details cache initialized in $this->populate_options_callback triggered during
 		 * populate_options callback's call of get_blog_details.
 		 */
-		$this->assertSame( 'http://testsite1.example.org/test', get_blog_details( $blog_id )->siteurl );
-		$this->assertSame( 'http://testsite1.example.org/test', get_site( $blog_id )->siteurl );
+		$this->assertSame( 'https://testsite1.example.org/test', get_blog_details( $blog_id )->siteurl );
+		$this->assertSame( 'https://testsite1.example.org/test', get_site( $blog_id )->siteurl );
 
 		remove_action( 'populate_options', array( $this, 'populate_options_callback' ) );
 	}
@@ -1922,7 +1922,7 @@ class Tests_Multisite_Site extends WP_UnitTestCase {
 		get_blog_details( $blog_id );
 		get_site( $blog_id )->siteurl;
 		// Set siteurl.
-		update_option( 'siteurl', 'http://testsite1.example.org/test' );
+		update_option( 'siteurl', 'https://testsite1.example.org/test' );
 	}
 
 	/**

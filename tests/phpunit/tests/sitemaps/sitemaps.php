@@ -118,13 +118,13 @@ class Tests_Sitemaps_Sitemaps extends WP_UnitTestCase {
 
 		$expected = array(
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-post-1.xml',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-post-1.xml',
 			),
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-page-1.xml',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-page-1.xml',
 			),
 			array(
-				'loc' => 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-post_tag-1.xml',
+				'loc' => 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-taxonomies-post_tag-1.xml',
 			),
 		);
 
@@ -149,8 +149,8 @@ class Tests_Sitemaps_Sitemaps extends WP_UnitTestCase {
 		unregister_post_type( 'public_cpt' );
 		unregister_post_type( 'private_cpt' );
 
-		$this->assertContains( 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-public_cpt-1.xml', $entries, 'Public CPTs are not in the index.' );
-		$this->assertNotContains( 'http://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-private_cpt-1.xml', $entries, 'Private CPTs are visible in the index.' );
+		$this->assertContains( 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-public_cpt-1.xml', $entries, 'Public CPTs are not in the index.' );
+		$this->assertNotContains( 'https://' . WP_TESTS_DOMAIN . '/wp-sitemap-posts-private_cpt-1.xml', $entries, 'Private CPTs are visible in the index.' );
 	}
 
 	/**
@@ -173,7 +173,7 @@ class Tests_Sitemaps_Sitemaps extends WP_UnitTestCase {
 		// Clean up.
 		unregister_post_type( 'non_queryable_cpt' );
 
-		$this->assertNotContains( 'http://' . WP_TESTS_DOMAIN . '/?sitemap=posts&sitemap-subtype=non_queryable_cpt&paged=1', $entries, 'Non-publicly queryable CPTs are visible in the index.' );
+		$this->assertNotContains( 'https://' . WP_TESTS_DOMAIN . '/?sitemap=posts&sitemap-subtype=non_queryable_cpt&paged=1', $entries, 'Non-publicly queryable CPTs are visible in the index.' );
 	}
 
 	/**
@@ -371,7 +371,7 @@ class Tests_Sitemaps_Sitemaps extends WP_UnitTestCase {
 
 		// Get the text added to the default robots text output.
 		$robots_text    = apply_filters( 'robots_txt', '', true );
-		$sitemap_string = 'Sitemap: http://' . WP_TESTS_DOMAIN . '/wp-sitemap.xml';
+		$sitemap_string = 'Sitemap: https://' . WP_TESTS_DOMAIN . '/wp-sitemap.xml';
 
 		$this->assertStringContainsString( $sitemap_string, $robots_text, 'Sitemap URL not included in robots text.' );
 	}
@@ -381,7 +381,7 @@ class Tests_Sitemaps_Sitemaps extends WP_UnitTestCase {
 	 */
 	public function test_robots_text_private_site() {
 		$robots_text    = apply_filters( 'robots_txt', '', false );
-		$sitemap_string = 'Sitemap: http://' . WP_TESTS_DOMAIN . '/wp-sitemap.xml';
+		$sitemap_string = 'Sitemap: https://' . WP_TESTS_DOMAIN . '/wp-sitemap.xml';
 
 		$this->assertStringNotContainsString( $sitemap_string, $robots_text );
 	}
@@ -395,7 +395,7 @@ class Tests_Sitemaps_Sitemaps extends WP_UnitTestCase {
 
 		// Get the text added to the default robots text output.
 		$robots_text    = apply_filters( 'robots_txt', '', true );
-		$sitemap_string = 'Sitemap: http://' . WP_TESTS_DOMAIN . '/wp-sitemap.xml';
+		$sitemap_string = 'Sitemap: https://' . WP_TESTS_DOMAIN . '/wp-sitemap.xml';
 
 		// Clean up permalinks.
 		$this->set_permalink_structure();
