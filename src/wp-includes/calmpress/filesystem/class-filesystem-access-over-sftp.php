@@ -142,6 +142,13 @@ class Filesystem_Access_Over_SFTP implements Remote_Filesystem_Access {
 	protected ?PrivateKey $private_key = null;
 
 	/**
+	 * Authenticated session shared by file operations on this account.
+	 *
+	 * @since 1.0.0
+	 */
+	private ?SFTP $cached_session = null;
+
+	/**
 	 * Create filesystem access from the supplied connection settings.
 	 *
 	 * If both a password and a private key are provided, the private key takes precedence.
@@ -697,6 +704,10 @@ class Filesystem_Access_Over_SFTP implements Remote_Filesystem_Access {
 	 * @throws SFTP_Connection_Exception If the SSH connection, authentication, or SFTP service fails.
 	 */
 	protected function session(): SFTP {
+		if ( null !== $this->cached_session && $this->cached_session->isConnected() ) {
+			return $this->cached_session;
+		}
+
 		try {
 			$session = new SFTP( $this->host, $this->port );
 			$host_key = $session->getServerPublicHostKey();
@@ -718,6 +729,8 @@ class Filesystem_Access_Over_SFTP implements Remote_Filesystem_Access {
 		if ( ! $authenticated ) {
 			throw new SFTP_Connection_Exception( 'SFTP authentication failed.', SFTP_Connection_Exception::AUTHENTICATION_FAILED );
 		}
+
+		$this->cached_session = $session;
 
 		return $session;
 	}
