@@ -118,6 +118,7 @@ class Temporary_Backup_Section_Test extends WP_UnitTestCase {
 		$property = new ReflectionProperty( \calmpress\backup\Temporary_Backup_Section::class, 'display_name' );
 		$this->assertSame( 'Constructed Plugin', $property->getValue( $temporary ) );
 		$this->assertDirectoryExists( $directory );
+		$this->assertSame( $this->root . '/storage/.tmp', dirname( $directory ) );
 		$this->assertSame( array(), glob( $directory . '*' ) );
 	}
 

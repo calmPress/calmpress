@@ -174,6 +174,27 @@ class Local_Backup_Storage_Test extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Tests that cleanup removes abandoned staging directories and keeps recent sections.
+	 *
+	 * @since 1.0.0
+	 */
+	public function test_cleanup_removes_expired_temporary_sections(): void {
+		$directory = $this->root . '/storage/.tmp/';
+		$abandoned = $directory . wp_generate_uuid4();
+		$recent    = $directory . wp_generate_uuid4();
+
+		mkdir( $abandoned, 0755, true );
+		file_put_contents( $abandoned . '/partial', 'data' );
+		touch( $abandoned, time() - 2 * WEEK_IN_SECONDS );
+		mkdir( $recent );
+
+		$this->storage->cleanup( time() - WEEK_IN_SECONDS, [] );
+
+		$this->assertDirectoryDoesNotExist( $abandoned );
+		$this->assertDirectoryExists( $recent );
+	}
+
+	/**
 	 * Verify cleanup deletes only expired directories that no backup references.
 	 *
 	 * @since 1.0.0

@@ -33,6 +33,13 @@ class Local_Backup_Storage extends Backup_Storage {
 	const SECTION_META_DIRECTORY = 'sections-meta';
 
 	/**
+	 * Directory for sections awaiting commit.
+	 *
+	 * @since 1.0.0
+	 */
+	public const TEMPORARY_DIRECTORY = '.tmp';
+
+	/**
 	 * The root directory at which backups are stored.
 	 * Defaults to wp-content/.private/backup/ (in the constructor).
 	 *
@@ -162,6 +169,38 @@ class Local_Backup_Storage extends Backup_Storage {
 	 */
 	protected function create_temporary_section( Backup_Section_Identity $identity, string $display_name ): Temporary_Backup_Section {
 		return new Local_Temporary_Backup_Section( $this->root, $identity, $display_name );
+	}
+
+	/**
+	 * Remove expired backup sections that no backup references.
+	 *
+	 * Also remove old section directories and their contents from .tmp.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int                       $expiration_time     Unix timestamp chosen to allow active backups enough time to finish.
+	 * @param Backup_Section_Identity[] $referenced_sections Sections referenced by saved backups.
+	 *
+	 * @throws \RuntimeException If a section or temporary directory cannot be removed.
+	 */
+	public function cleanup( int $expiration_time, array $referenced_sections ): void {
+		parent::cleanup( $expiration_time, $referenced_sections );
+
+		$directory = $this->root . self::TEMPORARY_DIRECTORY;
+
+		if ( ! is_dir( $directory ) || is_link( $directory ) ) {
+			return;
+		}
+
+		foreach ( new \FilesystemIterator( $directory ) as $section ) {
+			if ( $section->isLink() || ! $section->isDir() || ! wp_is_uuid( $section->getFilename(), 4 ) ) {
+				continue;
+			}
+
+			if ( $section->getMTime() < $expiration_time ) {
+				\calmpress\utils\delete_directory( $section->getPathname() );
+			}
+		}
 	}
 
 }

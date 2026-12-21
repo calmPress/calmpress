@@ -70,12 +70,23 @@ abstract class Temporary_Backup_Section {
 	 * @throws \RuntimeException If the temporary directory cannot be created.
 	 */
 	public function __construct( Backup_Section_Identity $identity, string $display_name ) {
-		$this->temporary_directory = trailingslashit( get_temp_dir() . 'backup-section-' . wp_generate_uuid4() );
+		$this->temporary_directory = trailingslashit( $this->temporary_section_path() );
 		$this->type                = $identity->type;
 		$this->location            = $identity->location;
 		$this->version             = $identity->version;
 		$this->display_name        = $display_name;
 		\calmpress\utils\ensure_dir_exists( $this->temporary_directory );
+	}
+
+	/**
+	 * Choose a unique path for the section while its files are being collected.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string Absolute directory path.
+	 */
+	protected function temporary_section_path(): string {
+		return get_temp_dir() . 'backup-section-' . wp_generate_uuid4();
 	}
 
 	/**

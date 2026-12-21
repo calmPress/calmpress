@@ -36,8 +36,19 @@ class Local_Temporary_Backup_Section extends Temporary_Backup_Section {
 	 * @throws \RuntimeException If the temporary directory cannot be created.
 	 */
 	public function __construct( string $storage_root, Backup_Section_Identity $identity, string $display_name ) {
-		parent::__construct( $identity, $display_name );
 		$this->storage_root = trailingslashit( $storage_root );
+		parent::__construct( $identity, $display_name );
+	}
+
+	/**
+	 * Return a unique path for the section in the backup storage’s temporary directory.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string Absolute directory path.
+	 */
+	protected function temporary_section_path(): string {
+		return $this->storage_root . Local_Backup_Storage::TEMPORARY_DIRECTORY . '/' . wp_generate_uuid4();
 	}
 
 	/**
