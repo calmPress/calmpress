@@ -48,14 +48,29 @@
 				this.fields.set( name, field );
 			} );
 
-			try {
-				localStorage.getItem( this.storage_key );
-			} catch ( error ) {
-				// Skip prefilling and save registration when storage access is denied.
-				return;
-			}
+			/*
+			 * The plugin and theme credentials popup is hidden until an operation needs it.
+			 *
+			 * Prefilling hidden password fields can trigger a browser prompt to save the
+			 * password when leaving the page, even if the popup was never opened.
+			 */
+			const dialog = this.form.closest( '#request-filesystem-credentials-dialog' );
 
-			this.prefill_if_requested();
+			if ( dialog ) {
+				// Prefill only on the first opening so retries preserve edits.
+				dialog.addEventListener( 'credentials-open', () => {
+					this.prefill_if_requested();
+
+					// Refresh the fields shown for the saved protocol and authentication method.
+					this.fields.forEach( ( field ) => {
+						if ( field.tagName === 'SELECT' ) {
+							field.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+						}
+					} );
+				}, { once: true } );
+			} else {
+				this.prefill_if_requested();
+			}
 
 			this.form.addEventListener( 'submit', () => {
 				this.save();

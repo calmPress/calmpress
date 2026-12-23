@@ -128,6 +128,38 @@ class Tests_Ajax_wpAjaxDeletePlugin extends WP_Ajax_UnitTestCase {
 	}
 
 	/**
+	 * Invalid FTP credentials let the dialog retry the same plugin deletion.
+	 *
+	 * @since calmPress 1.0.0
+	 *
+	 * @group ms-excluded
+	 */
+	public function test_wp_ajax_delete_plugin_requests_credentials_again() {
+		$this->_setRole( 'administrator' );
+
+		$_POST = [
+			'_ajax_nonce'               => wp_create_nonce( 'updates' ),
+			'plugin'                    => 'foo.php',
+			'slug'                      => 'foo',
+			'calm_updates_nonce'        => wp_create_nonce( 'calm_updates' ),
+			'calm_credentials_protocol' => 'ftp',
+			'calm_ftp_host'             => 'localhost',
+			'calm_ftp_port'             => '21',
+			'calm_ftp_username'         => 'test',
+			'calm_ftp_password'         => '',
+			'calm_ftp_base'             => '/',
+		];
+
+		try {
+			$this->_handleAjax( 'delete-plugin' );
+		} catch ( WPAjaxDieContinueException $e ) {
+			$response = json_decode( $this->_last_response, true );
+			$this->assertSame( 'unable_to_connect_to_filesystem', $response['data']['errorCode'] );
+			$this->assertSame( 'foo.php', $response['data']['plugin'] );
+		}
+	}
+
+	/**
 	 * @group ms-excluded
 	 *
 	 * @covers ::delete_plugins

@@ -5,7 +5,7 @@
  * @output wp-admin/js/updates.js
  */
 
-/* global pagenow, _wpThemeSettings */
+/* global pagenow, _wpThemeSettings, Generic_Validated_Form */
 
 /**
  * @param {jQuery}  $                                        jQuery object.
@@ -162,31 +162,11 @@
 	 * @since 4.6.0 Added `available` property to indicate whether credentials have been provided.
 	 *
 	 * @type {Object}
-	 * @property {Object} filesystemCredentials.ftp                Holds FTP credentials.
-	 * @property {string} filesystemCredentials.ftp.host           FTP host. Default empty string.
-	 * @property {string} filesystemCredentials.ftp.username       FTP user name. Default empty string.
-	 * @property {string} filesystemCredentials.ftp.password       FTP password. Default empty string.
-	 * @property {string} filesystemCredentials.ftp.connectionType Type of FTP connection. 'ssh', 'ftp', or 'ftps'.
-	 *                                                             Default empty string.
-	 * @property {Object} filesystemCredentials.ssh                Holds SSH credentials.
-	 * @property {string} filesystemCredentials.ssh.publicKey      The public key. Default empty string.
-	 * @property {string} filesystemCredentials.ssh.privateKey     The private key. Default empty string.
-	 * @property {string} filesystemCredentials.fsNonce            Filesystem credentials form nonce.
-	 * @property {bool}   filesystemCredentials.available          Whether filesystem credentials have been provided.
-	 *                                                             Default 'false'.
+	 * @property {Object} fields    Submitted SFTP or FTP fields for the current page.
+	 * @property {bool}   available Whether credentials have been provided.
 	 */
 	wp.updates.filesystemCredentials = {
-		ftp:       {
-			host:           '',
-			username:       '',
-			password:       '',
-			connectionType: ''
-		},
-		ssh:       {
-			publicKey:  '',
-			privateKey: ''
-		},
-		fsNonce: '',
+		fields: {},
 		available: false
 	};
 
@@ -309,17 +289,14 @@
 			delete data.error;
 		}
 
-		options.data = _.extend( data, {
-			action:          action,
-			_ajax_nonce:     wp.updates.ajaxNonce,
-			_fs_nonce:       wp.updates.filesystemCredentials.fsNonce,
-			username:        wp.updates.filesystemCredentials.ftp.username,
-			password:        wp.updates.filesystemCredentials.ftp.password,
-			hostname:        wp.updates.filesystemCredentials.ftp.hostname,
-			connection_type: wp.updates.filesystemCredentials.ftp.connectionType,
-			public_key:      wp.updates.filesystemCredentials.ssh.publicKey,
-			private_key:     wp.updates.filesystemCredentials.ssh.privateKey
+		options.data = _.extend( {}, data, {
+			action: action,
+			_ajax_nonce: wp.updates.ajaxNonce
 		} );
+
+		if ( /^(install|update|delete)-(plugin|theme)$/.test( action ) ) {
+			_.extend( options.data, wp.updates.filesystemCredentials.fields );
+		}
 
 		return wp.ajax.send( options ).always( wp.updates.ajaxAlways );
 	};
@@ -2144,14 +2121,15 @@
 			wp.updates.requestForCredentialsModalCancel();
 		} else if ( 9 === event.keyCode ) {
 
-			// #upgrade button must always be the last focus-able element in the dialog.
-			if ( 'upgrade' === event.target.id && ! event.shiftKey ) {
-				$( '#hostname' ).trigger( 'focus' );
+			const $controls = $( '#request-filesystem-credentials-dialog' ).find( ':input:enabled:visible, a:visible' );
+			const first = $controls.first()[0];
+			const last = $controls.last()[0];
 
+			if ( event.target === last && ! event.shiftKey ) {
+				first.focus();
 				event.preventDefault();
-			} else if ( 'hostname' === event.target.id && event.shiftKey ) {
-				$( '#upgrade' ).trigger( 'focus' );
-
+			} else if ( event.target === first && event.shiftKey ) {
+				last.focus();
 				event.preventDefault();
 			}
 		}
@@ -2166,9 +2144,20 @@
 		var $modal = $( '#request-filesystem-credentials-dialog' );
 
 		$( 'body' ).addClass( 'modal-open' );
+		// Keep fields hidden from validation until the saved credentials have been restored.
+		if ( $modal.prop( 'hidden' ) ) {
+			$modal[0].dispatchEvent( new Event( 'credentials-open' ) );
+			$modal.prop( 'hidden', false );
+			Generic_Validated_Form.for_form( $modal.find( 'form' )[0] ).refresh();
+		}
+
 		$modal.show();
-		$modal.find( 'input:enabled:first' ).trigger( 'focus' );
-		$modal.on( 'keydown', wp.updates.keydown );
+		$modal.find( '.credentials-dialog-close' ).trigger( 'focus' );
+
+		if ( $modal.find( '.notice-error' ).length ) {
+			$modal.find( '.request-filesystem-credentials-dialog-content' ).scrollTop( 0 );
+		}
+		$modal.off( 'keydown', wp.updates.keydown ).on( 'keydown', wp.updates.keydown );
 	};
 
 	/**
@@ -2178,6 +2167,7 @@
 	 */
 	wp.updates.requestForCredentialsModalClose = function() {
 		$( '#request-filesystem-credentials-dialog' ).hide();
+		$( '#request-filesystem-credentials-title' ).next( '.notice-error' ).remove();
 		$( 'body' ).removeClass( 'modal-open' );
 
 		if ( wp.updates.$elToReturnFocusToFromCredentialsModal ) {
@@ -2217,11 +2207,10 @@
 	 * @param {string} message Error message.
 	 */
 	wp.updates.showErrorInCredentialsForm = function( message ) {
-		var $filesystemForm = $( '#request-filesystem-credentials-form' );
-
-		// Remove any existing error.
-		$filesystemForm.find( '.notice' ).remove();
-		$filesystemForm.find( '#request-filesystem-credentials-title' ).after( '<div class="notice notice-alt notice-error" role="alert"><p>' + message + '</p></div>' );
+		const $title = $( '#request-filesystem-credentials-title' );
+		$title.next( '.notice-error' ).remove();
+		$( '<div class="notice notice-alt notice-error" role="alert"><p></p></div>' )
+			.insertAfter( $title ).find( 'p' ).text( message );
 	};
 
 	/**
@@ -2247,6 +2236,7 @@
 			data: response
 		} );
 
+		wp.updates.filesystemCredentials.fields = {};
 		wp.updates.filesystemCredentials.available = false;
 		wp.updates.showErrorInCredentialsForm( response.errorMessage );
 		wp.updates.requestFilesystemCredentials();
@@ -2383,7 +2373,6 @@
 	$( function() {
 		var $pluginFilter        = $( '#plugin-filter, #plugin-information-footer' ),
 			$bulkActionForm      = $( '#bulk-action-form' ),
-			$filesystemForm      = $( '#request-filesystem-credentials-form' ),
 			$filesystemModal     = $( '#request-filesystem-credentials-dialog' ),
 			$pluginSearch        = $( '.plugins-php .wp-filter-search' ),
 			$pluginInstallSearch = $( '.plugin-install-php .wp-filter-search' );
@@ -2411,15 +2400,25 @@
 		$filesystemModal.on( 'submit', 'form', function( event ) {
 			event.preventDefault();
 
-			// Persist the credentials input by the user for the duration of the page load.
-			wp.updates.filesystemCredentials.ftp.hostname       = $( '#hostname' ).val();
-			wp.updates.filesystemCredentials.ftp.username       = $( '#username' ).val();
-			wp.updates.filesystemCredentials.ftp.password       = $( '#password' ).val();
-			wp.updates.filesystemCredentials.ftp.connectionType = $( 'input[name="connection_type"]:checked' ).val();
-			wp.updates.filesystemCredentials.ssh.publicKey      = $( '#public_key' ).val();
-			wp.updates.filesystemCredentials.ssh.privateKey     = $( '#private_key' ).val();
-			wp.updates.filesystemCredentials.fsNonce            = $( '#_fs_nonce' ).val();
-			wp.updates.filesystemCredentials.available          = true;
+			/*
+			 * Only send the selected protocol's fields.
+			 *
+			 * The SFTP form reads key files into its text field.
+			 */
+			const protocol = this.elements.calm_credentials_protocol.value;
+			const fields = {
+				calm_credentials_protocol: protocol,
+				calm_updates_nonce: this.elements.calm_updates_nonce.value
+			};
+
+			$( this ).serializeArray().forEach( function( field ) {
+				if ( field.name.startsWith( 'calm_' + protocol + '_' ) ) {
+					fields[ field.name ] = field.value;
+				}
+			} );
+
+			wp.updates.filesystemCredentials.fields = fields;
+			wp.updates.filesystemCredentials.available = true;
 
 			// Unlock and invoke the queue.
 			wp.updates.ajaxLocked = false;
@@ -2434,15 +2433,6 @@
 		 * @since 4.2.0
 		 */
 		$filesystemModal.on( 'click', '[data-js-action="close"], .notification-dialog-background', wp.updates.requestForCredentialsModalCancel );
-
-		/**
-		 * Hide SSH fields when not selected.
-		 *
-		 * @since 4.2.0
-		 */
-		$filesystemForm.on( 'change', 'input[name="connection_type"]', function() {
-			$( '#ssh-keys' ).toggleClass( 'hidden', ( 'ssh' !== $( this ).val() ) );
-		} ).trigger( 'change' );
 
 		/**
 		 * Handles events after the credential modal was closed.

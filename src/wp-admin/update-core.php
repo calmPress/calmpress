@@ -556,7 +556,7 @@ function list_translation_updates() {
 }
 
 /**
- * Upgrades WordPress core display.
+ * Upgrades calmPress core display.
  *
  * @since 2.7.0
  *
@@ -594,7 +594,8 @@ function do_core_upgrade( $reinstall = false ) {
 	<h1><?php _e( 'Update calmPress' ); ?></h1>
 	<?php
 
-	$credentials = request_filesystem_credentials( $url, '', false, ABSPATH, array( 'version', 'locale' ), $allow_relaxed_file_ownership );
+	$method      = WP_Upgrader_Skin::installation_filesystem_method( ABSPATH, $allow_relaxed_file_ownership );
+	$credentials = request_filesystem_credentials( $url, $method, false, ABSPATH, array( 'version', 'locale' ), $allow_relaxed_file_ownership );
 	if ( false === $credentials ) {
 		echo '</div>';
 		return;
@@ -602,7 +603,7 @@ function do_core_upgrade( $reinstall = false ) {
 
 	if ( ! WP_Filesystem( $credentials, ABSPATH, $allow_relaxed_file_ownership ) ) {
 		// Failed to connect. Error and request again.
-		request_filesystem_credentials( $url, '', true, ABSPATH, array( 'version', 'locale' ), $allow_relaxed_file_ownership );
+		request_filesystem_credentials( $url, $method, true, ABSPATH, array( 'version', 'locale' ), $allow_relaxed_file_ownership );
 		echo '</div>';
 		return;
 	}

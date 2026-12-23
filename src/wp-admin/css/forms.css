@@ -1275,12 +1275,19 @@ table.form-table td .updated p {
 }
 
 .request-filesystem-credentials-dialog .notification-dialog {
-	top: 10%;
-	max-height: 85%;
+	top: max(5%, 32px);
+	width: min(90%, 760px);
+	margin-left: 0;
+	transform: translateX(-50%);
+	max-height: min(90vh, calc(100vh - 32px));
+	overflow: visible;
 }
 
 .request-filesystem-credentials-dialog-content {
-	margin: 25px;
+	box-sizing: border-box;
+	max-height: inherit;
+	overflow-y: auto;
+	padding: 25px;
 }
 
 #request-filesystem-credentials-title {
@@ -1899,12 +1906,17 @@ table.form-table td .updated p {
 
 @media only screen and (max-height: 480px), screen and (max-width: 450px) {
 	/*  Request Credentials */
+	.credentials-dialog-close {
+		right: 0;
+		top: -30px;
+	}
+
 	.request-filesystem-credentials-dialog .notification-dialog {
+		transform: none;
 		width: 100%;
-		height: 100%;
-		max-height: 100%;
+		max-height: calc(100vh - 32px);
 		position: fixed;
-		top: 0;
+		top: 32px;
 		margin: 0;
 		left: 0;
 	}

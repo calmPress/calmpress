@@ -110,11 +110,49 @@ class WP_Upgrader_Skin {
 	}
 
 	/**
-	 * Displays a form to the user to request for their FTP/SSH details in order
-	 * to connect to the filesystem.
+	 * Select the filesystem method for unpacking and installing an update.
+	 *
+	 * @since calmPress 1.0.0
+	 *
+	 * @param string $destination                  Plugin directory, theme root, or installation root for core updates.
+	 * @param bool   $allow_relaxed_file_ownership Whether to allow group or world writable files.
+	 *
+	 * @return string|false Filesystem method, or false if none is available.
+	 */
+	public static function installation_filesystem_method( string $destination, bool $allow_relaxed_file_ownership ): string|false {
+		$context = ABSPATH === $destination ? ABSPATH : WP_CONTENT_DIR;
+		$method  = get_filesystem_method( [], $context, $allow_relaxed_file_ownership );
+
+		if ( 'direct' !== $method ) {
+			return $method;
+		}
+
+		// The upgrader creates the unpacking directory if it does not exist yet.
+		$upgrade = WP_CONTENT_DIR . '/upgrade';
+
+		if ( ! is_writable( is_dir( $upgrade ) ? $upgrade : WP_CONTENT_DIR ) ) {
+			return 'calmpress_remote_access';
+		}
+
+		if ( ! is_writable( $destination ) ) {
+			return 'calmpress_remote_access';
+		}
+
+		if ( ABSPATH === $destination ) {
+			if ( ! is_writable( ABSPATH . 'wp-admin' ) || ! is_writable( ABSPATH . WPINC ) ) {
+				return 'calmpress_remote_access';
+			}
+		}
+
+		return 'direct';
+	}
+
+	/**
+	 * Request filesystem access for the upgrade.
 	 *
 	 * @since 2.8.0
 	 * @since 4.6.0 The `$context` parameter default changed from `false` to an empty string.
+	 * @since calmPress 1.0.0 Check the unpacking and installation directories before using local access.
 	 *
 	 * @see request_filesystem_credentials()
 	 *
@@ -123,20 +161,38 @@ class WP_Upgrader_Skin {
 	 * @param string        $context                      Optional. Full path to the directory that is tested
 	 *                                                    for being writable. Default empty.
 	 * @param bool          $allow_relaxed_file_ownership Optional. Whether to allow Group/World writable. Default false.
-	 * @return bool True on success, false on failure.
+	 *
+	 * @return bool|array True for local access, false while awaiting credentials, or a credentials array for WP_Filesystem().
 	 */
 	public function request_filesystem_credentials( $error = false, $context = '', $allow_relaxed_file_ownership = false ) {
-		$url = $this->options['url'];
+		$url  = $this->options['url'];
+		$type = '';
+
 		if ( ! $context ) {
 			$context = $this->options['context'];
 		}
+
+		if ( $this instanceof Plugin_Installer_Skin || $this instanceof Theme_Installer_Skin ) {
+			$context = $this instanceof Plugin_Installer_Skin ? WP_PLUGIN_DIR : get_theme_root();
+
+			if ( $this->overwrite ) {
+				$url = add_query_arg( 'overwrite', $this->overwrite, $url );
+			}
+
+			$type = self::installation_filesystem_method( $context, $allow_relaxed_file_ownership );
+		} elseif ( $this->upgrader instanceof Core_Upgrader ) {
+			$type = self::installation_filesystem_method( ABSPATH, $allow_relaxed_file_ownership );
+		}
+
+		if ( $error && 'direct' === $type ) {
+			$type = 'calmpress_remote_access';
+		}
+
 		if ( ! empty( $this->options['nonce'] ) ) {
 			$url = wp_nonce_url( $url, $this->options['nonce'] );
 		}
 
-		$extra_fields = array();
-
-		return request_filesystem_credentials( $url, '', $error, $context, $extra_fields, $allow_relaxed_file_ownership );
+		return \request_filesystem_credentials( $url, $type, $error, $context, [], $allow_relaxed_file_ownership );
 	}
 
 	/**

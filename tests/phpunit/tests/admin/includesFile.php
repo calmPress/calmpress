@@ -7,6 +7,82 @@
 class Tests_Admin_IncludesFile extends WP_UnitTestCase {
 
 	/**
+	 * WP_Filesystem uses the authenticated connection supplied in the credentials array.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_wp_filesystem_accepts_remote_credentials_array() {
+		global $wp_filesystem;
+
+		$previous = $wp_filesystem;
+		$access   = $this->createMock( \calmpress\filesystem\Remote_Filesystem_Access::class );
+
+		try {
+			$this->assertTrue( WP_Filesystem( [ 'calmpress_remote_access' => $access ], WP_CONTENT_DIR, false ) );
+			$this->assertInstanceOf( WP_Filesystem_calmpress_remote_access::class, $wp_filesystem );
+		} finally {
+			$wp_filesystem = $previous;
+		}
+	}
+
+	/**
+	 * The credentials filter can supply access without prompting the user.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_request_filesystem_credentials_accepts_filtered_credentials() {
+		$credentials = [ 'hostname' => 'example.org' ];
+		add_filter( 'request_filesystem_credentials', static fn() => $credentials );
+
+		$this->assertSame( $credentials, request_filesystem_credentials( '', 'ftpext', false, WP_CONTENT_DIR, [], false ) );
+	}
+
+	/**
+	 * An invalid nonce prevents processing the submitted connection protocol.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_request_filesystem_credentials_ignores_unverified_protocol() {
+		$post  = $_POST;
+		$_POST = [
+			'_fs_nonce'                 => 'invalid',
+			'calm_credentials_protocol' => 'invalid',
+		];
+
+		ob_start();
+
+		try {
+			$this->assertFalse( request_filesystem_credentials( '', 'ftpext', false, WP_CONTENT_DIR, [], false ) );
+		} finally {
+			ob_end_clean();
+			$_POST = $post;
+		}
+	}
+
+	/**
+	 * WordPress FTP submissions still return a credentials array.
+	 *
+	 * @since calmPress 1.0.0
+	 */
+	public function test_request_filesystem_credentials_accepts_wordpress_ftp_fields() {
+		$post  = $_POST;
+		$_POST = [
+			'_fs_nonce' => wp_create_nonce( 'filesystem-credentials' ),
+			'hostname'  => 'example.org',
+			'username'  => 'installer',
+			'password'  => 'test-password',
+		];
+
+		try {
+			$credentials = request_filesystem_credentials( '', 'ftpext', false, WP_CONTENT_DIR, [], false );
+			$this->assertSame( $_POST['username'], $credentials['username'] );
+			$this->assertSame( $_POST['password'], $credentials['password'] );
+		} finally {
+			$_POST = $post;
+		}
+	}
+
+	/**
 	 * @ticket 43329
 	 *
 	 * @covers ::download_url

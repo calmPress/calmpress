@@ -1395,12 +1395,13 @@ function move_dir( $from, $to, $overwrite = false ) {
  * the filename via the {@see 'filesystem_method_file'} filter.
  *
  * @since 2.5.0
+ * @since calmPress 1.0.0 The `calmpress_remote_access` argument selects the calmPress SFTP or FTP connection.
  *
  * @global WP_Filesystem_Base $wp_filesystem WordPress filesystem subclass.
  *
- * @param array|false  $args                         Optional. Connection args, These are passed
- *                                                   directly to the `WP_Filesystem_*()` classes.
- *                                                   Default false.
+ * @param array|false  $args                         Optional. Connection arguments for the selected filesystem class.
+ *                                                   The `calmpress_remote_access` key holds an authenticated
+ *                                                   Remote_Filesystem_Access object. Default false.
  * @param string|false $context                      Optional. Context for get_filesystem_method().
  *                                                   Default false.
  * @param bool         $allow_relaxed_file_ownership Optional. Whether to allow Group/World writable.
@@ -1413,7 +1414,12 @@ function WP_Filesystem( $args = false, $context = false, $allow_relaxed_file_own
 
 	require_once ABSPATH . 'wp-admin/includes/class-wp-filesystem-base.php';
 
-	$method = get_filesystem_method( $args, $context, $allow_relaxed_file_ownership );
+	if ( ( $args['calmpress_remote_access'] ?? null ) instanceof \calmpress\filesystem\Remote_Filesystem_Access ) {
+		$method = 'calmpress_remote_access';
+		$args   = $args['calmpress_remote_access'];
+	} else {
+		$method = get_filesystem_method( $args, $context, $allow_relaxed_file_ownership );
+	}
 
 	if ( ! $method ) {
 		return false;
@@ -1574,20 +1580,13 @@ function get_filesystem_method( $args = array(), $context = '', $allow_relaxed_f
 }
 
 /**
- * Displays a form to the user to request for their FTP/SSH details in order
- * to connect to the filesystem.
- *
- * All chosen/entered details are saved, excluding the password.
- *
- * Hostnames may be in the form of hostname:portnumber (eg: example.org:2467)
- * to specify an alternate FTP/SSH port.
+ * Requests SFTP or FTP credentials when filesystem access requires user input.
  *
  * Plugins may override this form by returning true|false via the {@see 'request_filesystem_credentials'} filter.
  *
  * @since 2.5.0
  * @since 4.6.0 The `$context` parameter default changed from `false` to an empty string.
- *
- * @global string $pagenow The filename of the current screen.
+ * @since calmPress 1.0.0 Requests SFTP or FTP access using the calmPress credentials form.
  *
  * @param string        $form_post                    The URL to post the form to.
  * @param string        $type                         Optional. Chosen type of filesystem. Default empty.
@@ -1599,13 +1598,9 @@ function get_filesystem_method( $args = array(), $context = '', $allow_relaxed_f
  *                                                    for inclusion in the post. Default null.
  * @param bool          $allow_relaxed_file_ownership Optional. Whether to allow Group/World writable.
  *                                                    Default false.
- * @return bool|array True if no filesystem credentials are required,
- *                    false if they are required but have not been provided,
- *                    array of credentials if they are required and have been provided.
+ * @return bool|array True for local access, false while awaiting credentials, or a credentials array for WP_Filesystem().
  */
 function request_filesystem_credentials( $form_post, $type = '', $error = false, $context = '', $extra_fields = null, $allow_relaxed_file_ownership = false ) {
-	global $pagenow;
-
 	/**
 	 * Filters the filesystem credentials.
 	 *
@@ -1664,7 +1659,8 @@ function request_filesystem_credentials( $form_post, $type = '', $error = false,
 			$submitted_form['password'],
 			$submitted_form['public_key'],
 			$submitted_form['private_key'],
-			$submitted_form['connection_type']
+			$submitted_form['connection_type'],
+			$submitted_form['calm_credentials_protocol']
 		);
 	}
 
@@ -1712,7 +1708,7 @@ function request_filesystem_credentials( $form_post, $type = '', $error = false,
 		$credentials['connection_type'] = 'ftp';
 	}
 
-	if ( ! $error
+	if ( ! $error && ! isset( $submitted_form['calm_credentials_protocol'] )
 		&& ( ! empty( $credentials['hostname'] ) && ! empty( $credentials['username'] ) && ! empty( $credentials['password'] )
 			|| 'ssh' === $credentials['connection_type'] && ! empty( $credentials['public_key'] ) && ! empty( $credentials['private_key'] )
 		)
@@ -1737,12 +1733,28 @@ function request_filesystem_credentials( $form_post, $type = '', $error = false,
 		return $credentials;
 	}
 
-	$hostname        = isset( $credentials['hostname'] ) ? $credentials['hostname'] : '';
-	$username        = isset( $credentials['username'] ) ? $credentials['username'] : '';
-	$public_key      = isset( $credentials['public_key'] ) ? $credentials['public_key'] : '';
-	$private_key     = isset( $credentials['private_key'] ) ? $credentials['private_key'] : '';
-	$port            = isset( $credentials['port'] ) ? $credentials['port'] : '';
-	$connection_type = isset( $credentials['connection_type'] ) ? $credentials['connection_type'] : '';
+	$form_values = [];
+
+	if ( isset( $submitted_form['calm_credentials_protocol'] ) ) {
+		if ( ! $error ) {
+			$directory = $context ?: WP_CONTENT_DIR;
+
+			if ( ! is_dir( $directory ) ) {
+				$directory = dirname( $directory );
+			}
+
+			$access = \calmpress\filesystem\Filesystem_Access_Over_FTP_Or_SFTP::writable_directory_access( $submitted_form, $directory );
+
+			if ( ! is_wp_error( $access ) ) {
+				return [ 'calmpress_remote_access' => $access ];
+			}
+
+			$error = $access;
+		}
+
+		$form_values = $submitted_form;
+		unset( $form_values['calm_ftp_password'], $form_values['calm_sftp_password'], $form_values['calm_sftp_private_key_text'], $form_values['calm_sftp_passphrase'] );
+	}
 
 	if ( $error ) {
 		$error_string = __( '<strong>Error:</strong> Could not connect to the server. Please verify the settings are correct.' );
@@ -1758,152 +1770,21 @@ function request_filesystem_credentials( $form_post, $type = '', $error = false,
 		);
 	}
 
-	$types = array();
-	if ( extension_loaded( 'ftp' ) || extension_loaded( 'sockets' ) || function_exists( 'fsockopen' ) ) {
-		$types['ftp'] = __( 'FTP' );
-	}
-	if ( extension_loaded( 'ftp' ) ) { // Only this supports FTPS.
-		$types['ftps'] = __( 'FTPS (SSL)' );
-	}
-	if ( extension_loaded( 'ssh2' ) ) {
-		$types['ssh'] = __( 'SSH2' );
-	}
+	$fields = wp_nonce_field( 'filesystem-credentials', '_fs_nonce', false, false );
 
-	/**
-	 * Filters the connection types to output to the filesystem credentials form.
-	 *
-	 * @since 2.9.0
-	 * @since 4.6.0 The `$context` parameter default changed from `false` to an empty string.
-	 *
-	 * @param string[]      $types       Types of connections.
-	 * @param array         $credentials Credentials to connect with.
-	 * @param string        $type        Chosen filesystem method.
-	 * @param bool|WP_Error $error       Whether the current request has failed to connect,
-	 *                                   or an error object.
-	 * @param string        $context     Full path to the directory that is tested for being writable.
-	 */
-	$types = apply_filters( 'fs_ftp_connection_types', $types, $credentials, $type, $error, $context );
-	?>
-<form action="<?php echo esc_url( $form_post ); ?>" method="post">
-<div id="request-filesystem-credentials-form" class="request-filesystem-credentials-form">
-	<?php
-	// Print a H1 heading in the FTP credentials modal dialog, default is a H2.
-	$heading_tag = 'h2';
-	if ( 'plugins.php' === $pagenow || 'plugin-install.php' === $pagenow ) {
-		$heading_tag = 'h1';
-	}
-	echo "<$heading_tag id='request-filesystem-credentials-title'>" . __( 'Connection Information' ) . "</$heading_tag>";
-	?>
-<p id="request-filesystem-credentials-desc">
-	<?php
-	$label_user = __( 'Username' );
-	$label_pass = __( 'Password' );
-	_e( 'To perform the requested action, calmPress needs to access your web server.' );
-	echo ' ';
-	if ( ( isset( $types['ftp'] ) || isset( $types['ftps'] ) ) ) {
-		if ( isset( $types['ssh'] ) ) {
-			_e( 'Please enter your FTP or SSH credentials to proceed.' );
-			$label_user = __( 'FTP/SSH Username' );
-			$label_pass = __( 'FTP/SSH Password' );
-		} else {
-			_e( 'Please enter your FTP credentials to proceed.' );
-			$label_user = __( 'FTP Username' );
-			$label_pass = __( 'FTP Password' );
-		}
-		echo ' ';
-	}
-	_e( 'If you do not remember your credentials, you should contact your web host.' );
+	// update-core.php checks for the WordPress form's submit button before resuming an upgrade.
+	$fields .= '<input type="hidden" name="upgrade" value="1" />';
 
-	$hostname_value = esc_attr( $hostname );
-	if ( ! empty( $port ) ) {
-		$hostname_value .= ":$port";
-	}
-
-	$password_value = '';
-	if ( defined( 'FTP_PASS' ) ) {
-		$password_value = '*****';
-	}
-	?>
-</p>
-<label for="hostname">
-	<span class="field-title"><?php _e( 'Hostname' ); ?></span>
-	<input name="hostname" type="text" id="hostname" aria-describedby="request-filesystem-credentials-desc" class="code" placeholder="<?php esc_attr_e( 'example: ftp.example.org' ); ?>" value="<?php echo $hostname_value; ?>"<?php disabled( defined( 'FTP_HOST' ) ); ?> />
-</label>
-<div class="ftp-username">
-	<label for="username">
-		<span class="field-title"><?php echo $label_user; ?></span>
-		<input name="username" type="text" id="username" value="<?php echo esc_attr( $username ); ?>"<?php disabled( defined( 'FTP_USER' ) ); ?> />
-	</label>
-</div>
-<div class="ftp-password">
-	<label for="password">
-		<span class="field-title"><?php echo $label_pass; ?></span>
-		<input name="password" type="password" id="password" value="<?php echo $password_value; ?>"<?php disabled( defined( 'FTP_PASS' ) ); ?> spellcheck="false" />
-		<?php
-		if ( ! defined( 'FTP_PASS' ) ) {
-			_e( 'This password will not be stored on the server.' );
-		}
-		?>
-	</label>
-</div>
-<fieldset>
-<legend><?php _e( 'Connection Type' ); ?></legend>
-	<?php
-	$disabled = disabled( ( defined( 'FTP_SSL' ) && FTP_SSL ) || ( defined( 'FTP_SSH' ) && FTP_SSH ), true, false );
-	foreach ( $types as $name => $text ) :
-		?>
-	<label for="<?php echo esc_attr( $name ); ?>">
-		<input type="radio" name="connection_type" id="<?php echo esc_attr( $name ); ?>" value="<?php echo esc_attr( $name ); ?>" <?php checked( $name, $connection_type ); ?> <?php echo $disabled; ?> />
-		<?php echo $text; ?>
-	</label>
-		<?php
-	endforeach;
-	?>
-</fieldset>
-	<?php
-	if ( isset( $types['ssh'] ) ) {
-		$hidden_class = '';
-		if ( 'ssh' !== $connection_type ) {
-			$hidden_class = ' class="hidden"';
-		}
-		?>
-<fieldset id="ssh-keys"<?php echo $hidden_class; ?>>
-<legend><?php _e( 'Authentication Keys' ); ?></legend>
-<label for="public_key">
-	<span class="field-title"><?php _e( 'Public Key:' ); ?></span>
-	<input name="public_key" type="text" id="public_key" aria-describedby="auth-keys-desc" value="<?php echo esc_attr( $public_key ); ?>"<?php disabled( defined( 'FTP_PUBKEY' ) ); ?> />
-</label>
-<label for="private_key">
-	<span class="field-title"><?php _e( 'Private Key:' ); ?></span>
-	<input name="private_key" type="text" id="private_key" value="<?php echo esc_attr( $private_key ); ?>"<?php disabled( defined( 'FTP_PRIKEY' ) ); ?> />
-</label>
-<p id="auth-keys-desc"><?php _e( 'Enter the location on the server where the public and private keys are located. If a passphrase is needed, enter that in the password field above.' ); ?></p>
-</fieldset>
-		<?php
-	}
-
-	foreach ( (array) $extra_fields as $field ) {
-		if ( isset( $submitted_form[ $field ] ) ) {
-			echo '<input type="hidden" name="' . esc_attr( $field ) . '" value="' . esc_attr( $submitted_form[ $field ] ) . '" />';
+	foreach ( $extra_fields as $field ) {
+		if ( isset( $submitted_form[ $field ] ) && is_string( $submitted_form[ $field ] ) ) {
+			$fields .= '<input type="hidden" name="' . esc_attr( $field ) . '" value="' . esc_attr( $submitted_form[ $field ] ) . '" />';
 		}
 	}
 
-	/*
-	 * Make sure the `submit_button()` function is available during the REST API call
-	 * from WP_Site_Health_Auto_Updates::test_check_wp_filesystem_method().
-	 */
-	if ( ! function_exists( 'submit_button' ) ) {
-		require_once ABSPATH . 'wp-admin/includes/template.php';
-	}
-	?>
-	<p class="request-filesystem-credentials-action-buttons">
-		<?php wp_nonce_field( 'filesystem-credentials', '_fs_nonce', false, true ); ?>
-		<button class="button cancel-button" data-js-action="close" type="button"><?php _e( 'Cancel' ); ?></button>
-		<?php submit_button( __( 'Proceed' ), 'primary', 'upgrade', false ); ?>
-	</p>
-</div>
-</form>
-	<?php
+	echo '<p>' . esc_html__( 'calmPress needs SFTP or FTP access to continue.' ) . '</p>';
+	$form = \calmpress\filesystem\Filesystem_Access_Over_FTP_Or_SFTP::form( $form_values, null, __( 'Continue' ), $form_post );
+	echo str_replace( '</form>', $fields . '</form>', $form );
+
 	return false;
 }
 
@@ -1911,24 +1792,50 @@ function request_filesystem_credentials( $form_post, $type = '', $error = false,
  * Prints the filesystem credentials modal when needed.
  *
  * @since 4.2.0
+ * @since calmPress 1.0.0 Uses the shared SFTP and FTP form for plugin and theme operations.
  */
 function wp_print_request_filesystem_credentials_modal() {
-	$filesystem_method = get_filesystem_method();
+	$screen        = get_current_screen()?->base;
+	$theme_install = in_array( $screen, [ 'theme-install', 'theme-install-network' ], true );
+	$theme_screen  = $theme_install || in_array( $screen, [ 'themes', 'themes-network' ], true );
+	$directory     = $theme_screen ? get_theme_root() : WP_PLUGIN_DIR;
+	$upgrade       = WP_CONTENT_DIR . '/upgrade';
+
+	$needs_write_access = ! is_writable( $directory ) || ( is_dir( $upgrade ) && ! is_writable( $upgrade ) );
 
 	ob_start();
-	$filesystem_credentials_are_stored = request_filesystem_credentials( self_admin_url() );
+	$credentials = request_filesystem_credentials( self_admin_url() );
 	ob_end_clean();
 
-	$request_filesystem_credentials = ( 'direct' !== $filesystem_method && ! $filesystem_credentials_are_stored );
-	if ( ! $request_filesystem_credentials ) {
+	if ( $credentials && ( true !== $credentials || ! $needs_write_access ) ) {
 		return;
 	}
+
 	?>
-	<div id="request-filesystem-credentials-dialog" class="notification-dialog-wrap request-filesystem-credentials-dialog">
+	<div id="request-filesystem-credentials-dialog" hidden class="notification-dialog-wrap request-filesystem-credentials-dialog">
 		<div class="notification-dialog-background"></div>
-		<div class="notification-dialog" role="dialog" aria-labelledby="request-filesystem-credentials-title" tabindex="0">
+		<div class="notification-dialog" role="dialog" aria-modal="true" aria-labelledby="request-filesystem-credentials-title" tabindex="0">
+			<button type="button" class="credentials-dialog-close" data-js-action="close"><span class="screen-reader-text"><?php esc_html_e( 'Cancel and close' ); ?></span></button>
 			<div class="request-filesystem-credentials-dialog-content">
-				<?php request_filesystem_credentials( site_url() ); ?>
+				<h2 id="request-filesystem-credentials-title"><?php esc_html_e( 'SFTP or FTP Credentials' ); ?></h2>
+				<p>
+					<?php
+					if ( $needs_write_access ) {
+						esc_html_e( 'calmPress does not have permission to write to all the required directories.' );
+						echo ' ';
+					}
+
+					if ( in_array( $screen, [ 'plugin-install', 'plugin-install-network' ], true ) ) {
+						esc_html_e( 'SFTP or FTP access is required to install this plugin.' );
+					} elseif ( $theme_install ) {
+						esc_html_e( 'SFTP or FTP access is required to install this theme.' );
+					} else {
+						esc_html_e( 'SFTP or FTP access is required to continue.' );
+					}
+					?>
+				</p>
+				<?php echo \calmpress\filesystem\Filesystem_Access_Over_FTP_Or_SFTP::form( [], 'calm_updates', __( 'Continue' ), '' ); ?>
+				<button type="button" class="button cancel-button" data-js-action="close"><?php esc_html_e( 'Cancel' ); ?></button>
 			</div>
 		</div>
 	</div>

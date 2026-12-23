@@ -3152,20 +3152,36 @@ div.action-links {
 	display: none;
 }
 
-.plugin-details-modal #TB_closeWindowButton {
+.credentials-dialog-close {
+	position: absolute;
+	top: 0;
+	width: 29px;
+	height: 29px;
+	border: 0;
+	padding: 0;
+	background: none;
+	cursor: pointer;
+}
+
+.plugin-details-modal #TB_closeWindowButton,
+.credentials-dialog-close {
 	left: auto;
 	right: -30px;
 	color: #f0f0f1;
 }
 
 .plugin-details-modal #TB_closeWindowButton:hover,
-.plugin-details-modal #TB_closeWindowButton:focus {
+.plugin-details-modal #TB_closeWindowButton:focus,
+.credentials-dialog-close:hover,
+.credentials-dialog-close:focus {
 	outline: none;
 	box-shadow: none;
 }
 
 .plugin-details-modal #TB_closeWindowButton:hover::after,
-.plugin-details-modal #TB_closeWindowButton:focus::after {
+.plugin-details-modal #TB_closeWindowButton:focus::after,
+.credentials-dialog-close:hover::after,
+.credentials-dialog-close:focus::after {
 	outline: 2px solid;
 	outline-offset: -4px;
 	border-radius: 4px;
@@ -3175,7 +3191,8 @@ div.action-links {
 	display: none;
 }
 
-.plugin-details-modal #TB_closeWindowButton:after {
+.plugin-details-modal #TB_closeWindowButton:after,
+.credentials-dialog-close:after {
 	content: "\f335";
 	content: "\f335" / '';
 	font: normal 32px/29px 'dashicons';
@@ -3183,9 +3200,10 @@ div.action-links {
 	-moz-osx-font-smoothing: grayscale;
 }
 
-/* move plugin install close icon to top on narrow screens */
+/* Move the close button above the dialog on narrow screens. */
 @media screen and (max-width: 830px) {
-	.plugin-details-modal #TB_closeWindowButton {
+	.plugin-details-modal #TB_closeWindowButton,
+	.credentials-dialog-close {
 		right: 0;
 		top: -30px;
 	}

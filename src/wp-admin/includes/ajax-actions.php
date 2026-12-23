@@ -3258,6 +3258,33 @@ function wp_ajax_save_wporg_username() {
 }
 
 /**
+ * Validate submitted SFTP or FTP credentials and make filesystem access
+ * available for the current AJAX request.
+ *
+ * @since calmPress 1.0.0
+ *
+ * @param array  $status    Response data identifying the operation to retry.
+ * @param string $directory Directory containing the plugins or themes.
+ */
+function calmpress_ajax_filesystem_credentials( array $status, string $directory ): void {
+	if ( ! isset( $_POST['calm_credentials_protocol'] ) ) {
+		return;
+	}
+
+	check_ajax_referer( 'calm_updates', 'calm_updates_nonce' );
+	$access = \calmpress\filesystem\Filesystem_Access_Over_FTP_Or_SFTP::writable_directory_access( wp_unslash( $_POST ), $directory );
+
+	if ( is_wp_error( $access ) ) {
+		$status['errorCode']    = 'unable_to_connect_to_filesystem';
+		$status['errorMessage'] = $access->get_error_message();
+		wp_send_json_error( $status );
+	}
+
+	// Reuse this connection whenever the upgrader or deletion code requests credentials during this AJAX request.
+	add_filter( 'request_filesystem_credentials', static fn() => [ 'calmpress_remote_access' => $access ] );
+}
+
+/**
  * Handles installing a theme via AJAX.
  *
  * @since 4.6.0
@@ -3290,6 +3317,8 @@ function wp_ajax_install_theme() {
 		$status['errorMessage'] = __( 'Sorry, you are not allowed to install themes on this site.' );
 		wp_send_json_error( $status );
 	}
+
+	calmpress_ajax_filesystem_credentials( $status, get_theme_root() );
 
 	require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 	require_once ABSPATH . 'wp-admin/includes/theme.php';
@@ -3423,6 +3452,8 @@ function wp_ajax_update_theme() {
 		$status['oldVersion'] = $theme->get( 'Version' );
 	}
 
+	calmpress_ajax_filesystem_credentials( $status, get_theme_root() );
+
 	require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 
 	$current = get_site_transient( 'update_themes' );
@@ -3516,6 +3547,8 @@ function wp_ajax_delete_theme() {
 		wp_send_json_error( $status );
 	}
 
+	calmpress_ajax_filesystem_credentials( $status, get_theme_root() );
+
 	// Check filesystem credentials. `delete_theme()` will bail otherwise.
 	$url = wp_nonce_url( 'themes.php?action=delete&stylesheet=' . urlencode( $stylesheet ), 'delete-theme_' . $stylesheet );
 
@@ -3583,6 +3616,8 @@ function wp_ajax_install_plugin() {
 		$status['errorMessage'] = __( 'Sorry, you are not allowed to install plugins on this site.' );
 		wp_send_json_error( $status );
 	}
+
+	calmpress_ajax_filesystem_credentials( $status, WP_PLUGIN_DIR );
 
 	require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 	require_once ABSPATH . 'wp-admin/includes/plugin-install.php';
@@ -3755,6 +3790,8 @@ function wp_ajax_update_plugin() {
 		$status['oldVersion'] = sprintf( __( 'Version %s' ), $plugin_data['Version'] );
 	}
 
+	calmpress_ajax_filesystem_credentials( $status, WP_PLUGIN_DIR );
+
 	require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 
 	wp_update_plugins();
@@ -3860,6 +3897,8 @@ function wp_ajax_delete_plugin() {
 		$status['errorMessage'] = __( 'You cannot delete a plugin while it is active on the main site.' );
 		wp_send_json_error( $status );
 	}
+
+	calmpress_ajax_filesystem_credentials( $status, WP_PLUGIN_DIR );
 
 	// Check filesystem credentials. `delete_plugins()` will bail otherwise.
 	$url = wp_nonce_url( 'plugins.php?action=delete-selected&verify-delete=1&checked[]=' . $plugin, 'bulk-plugins' );
